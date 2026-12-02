@@ -176,19 +176,29 @@ engagement, and git-ignored.
 ```powershell
 python -m shepard_osint --db D:\engagements\jdoe.db ui [--port 8765] [--no-browser]
 ```
-A read-only local web page that updates in real time while the CLI or an agent session works the engagement.
-- **Graph** of every entity and relationship. Shape = type, size = confidence that it belongs to the principal,
-  border = seed, analyst-confirmed, third party, unverified (seen only in page content) or rejected/namesake.
-- **Colour = where it was found:** social media, account registrations, breach lists (HIBP), data brokers,
-  news/media, web pages, search results, web archive, domains/certificates, phone/carrier, photos, relatives
-  and associates, and agent findings. Click a legend entry to show or hide it.
-- **Filters:** search, minimum confidence, principal-only, hide third parties, entity types, three layouts.
-- **Panels:** entity detail (score explanation, chain, sources, evidence links), risks, associates, live
-  activity, the analyst review queue and coverage.
+A local web page that updates in real time while the CLI or an agent session works the engagement, and where
+you label findings to train the scoring.
+- **Map view** (default): the principal in the centre with the seeds around it, then one group per source
+  (social media, news, web pages, data brokers, breaches, registrations, phone, relatives...), each behind a
+  labelled hub. Groups show up to 12 items, ordered by confidence; click "+N" or the hub for the rest. The map
+  fits the window and re-arranges itself as findings arrive. Real provenance links appear for the selected item;
+  the *Relationships*, *Rings* and *Tree* views show the full graph.
+- **Where it was found, at a glance:** each tile carries the platform's logo (Instagram, Facebook, X, TikTok,
+  Reddit, GitHub, Strava and about 45 more, from Simple Icons, CC0) or a symbol for brokers, breaches, news,
+  phones, addresses and the rest; the border colour is the source category.
+- **Less clutter:** low-confidence hits and flagged false positives are hidden until you switch them on;
+  relatives/associates and plumbing (image hashes, search queries) have their own switches.
+- **Training:** select an item and click **✓ Confirm**, **✗ False positive** or **Someone else** (keys C, X, N;
+  U to undo), or label straight from the **Review** tab, which lists the items whose labels change the most.
+  Scores update immediately. The **Training** tab counts your labels and **Retrain scoring now** refits the
+  weights from them (20+ labels with both kinds; kept only if cross-validation improves, as with `tune`).
+- **Panels:** detail (score explanation, chain, sources, evidence links), risks, associates, live activity,
+  review, training and coverage.
 
-It binds to `127.0.0.1` only, requires a per-session token in the URL, checks the `Host` header, opens the
-database read-only and sends a strict Content-Security-Policy (`script-src 'self'`; the graph library,
-cytoscape.js, is bundled).
+It binds to `127.0.0.1` only, requires a per-session token, checks the `Host` header, reads through a read-only
+connection and sends a strict Content-Security-Policy (`script-src 'self'`; cytoscape.js and the icons are
+bundled). Its only writes are analyst labels and retraining, accepted only as JSON POSTs that carry the token in a
+header and come from the page's own origin, so no link, form or other website can trigger them.
 
 ## CLI reference
 `python -m shepard_osint --db <engagement.db> [-v] <command>`

@@ -1,11 +1,13 @@
-"""Local live UI: a read-only web view of one engagement that updates as runs and agent
-sessions write to it.
+"""Local live UI: a web view of one engagement that updates as runs and agent sessions write to it,
+and where the analyst labels findings (confirm / false positive) and retrains the scoring.
 
 Security model (it shows personal data):
   * binds to 127.0.0.1 only;
   * every API/event request needs a random per-session token (in the URL it prints/opens);
   * the Host header must be the loopback address, which defeats DNS-rebinding pages;
-  * the database is opened read-only (SQLite `mode=ro`): the UI can never change an engagement;
+  * reads use a read-only SQLite connection (`mode=ro`). The only writes are analyst labels and
+    retraining, via POST requests that must carry the token in a header (never the URL), come from the
+    page's own origin and send JSON, so no other web page or form can trigger them;
   * strict Content-Security-Policy; the page renders scraped values as text, never as HTML.
 """
 from __future__ import annotations
@@ -24,7 +26,10 @@ from urllib.parse import parse_qs, quote, urlsplit
 from ..db import SCHEMA_VERSION, Store
 from ..resolve import explain
 from ..risk import assess_risks
-from ..sources import CATEGORIES, entity_category, observation_category
+from ..sources import CATEGORIES, entity_category, observation_category, source_icon
+
+UI_VERDICTS = ("confirmed", "rejected", "namesake", "unsure")
+MAX_BODY = 4096
 
 STATIC = Path(__file__).parent / "static"
 # Everything is served from here (cytoscape 3.28.1 is bundled, MIT): no third-party script can run.
@@ -61,20 +66,23 @@ def graph(store: Store) -> dict:
     labels = store.labels()
     assoc = {a["id"]: a for a in store.associates()}
     obs: dict[str, list] = {}
-    for o in store.conn.execute("SELECT output_entity, collector, source_url FROM observation"):
+    for o in store.conn.execute("SELECT output_entity, collector, source_url FROM observation ORDER BY retrieved_at"):
         obs.setdefault(o["output_entity"], []).append(o)
     nodes = []
     for e in store.entities():
         a = assoc.get(e["associate_id"]) if e["associate_id"] else None
         primary, cats = entity_category(e, obs.get(e["id"], []), a)
         verdict = labels.get(e["id"])
+        attributed = bool(not e["is_third_party"] and verdict not in ("rejected", "namesake")
+                          and (e["is_subject"] or verdict == "confirmed" or e["confidence"] >= t))
         nodes.append({
+            **source_icon(e, obs.get(e["id"], [])),
+            "low": bool(not attributed and not e["is_third_party"] and verdict not in ("rejected", "namesake")),
             "id": e["id"], "type": e["etype"], "value": e["value"][:300], "confidence": round(e["confidence"], 3),
             "hop": e["depth"], "seed": bool(e["is_subject"]), "third_party": bool(e["is_third_party"]),
             "unverified": bool(e["unverified"]), "label": verdict, "category": primary, "categories": cats,
             "associate": {"name": a["name"], "relationship": a["relationship"]} if a else None,
-            "attributed": bool(not e["is_third_party"] and verdict not in ("rejected", "namesake")
-                               and (e["is_subject"] or verdict == "confirmed" or e["confidence"] >= t)),
+            "attributed": attributed,
             "pivot": e["pivot_status"], "first_seen": e["first_seen"], "why": explain(e["features"]),
         })
     live = {n["id"] for n in nodes}
@@ -158,7 +166,28 @@ def overview(store: Store) -> dict:
         "review": [{"id": e["id"], "type": e["etype"], "value": e["value"][:160], "confidence": round(e["confidence"], 3),
                     "why": explain(e["features"])} for e in review],
         "activity": activity,
+        "training": training(store),
     }
+
+
+def training(store: Store) -> dict:
+    """Label counts for this engagement and the state of the learned scoring weights."""
+    from ..config import _read, home
+    counts = {v: 0 for v in UI_VERDICTS}
+    for v in store.labels().values():
+        counts[v] = counts.get(v, 0) + 1
+    saved = _read(home() / "weights.json", {})
+    last = None
+    try:
+        for line in (home() / "history.jsonl").read_text(encoding="utf-8").splitlines():
+            rec = json.loads(line)
+            if rec.get("kind") == "tune":
+                last = rec
+    except (OSError, ValueError):
+        pass
+    return {"labels": counts, "usable": counts["confirmed"] + counts["rejected"] + counts["namesake"],
+            "needed": 20, "weights_trained_on": saved.get("trained_on"), "weights_updated": saved.get("updated_at"),
+            "last_tune": last}
 
 
 # ---- HTTP ---------------------------------------------------------------------
@@ -219,7 +248,7 @@ class Handler(BaseHTTPRequestHandler):
         path = parts.path
         if self.headers.get("Host", "") not in self.server.allowed_hosts:
             return self._send(421, b"wrong host", "text/plain")
-        if path in ("/", "/index.html", "/app.js", "/app.css", "/cytoscape.min.js"):
+        if path in ("/", "/index.html", "/app.js", "/app.css", "/cytoscape.min.js", "/brand-icons.json"):
             f = STATIC / ("index.html" if path in ("/", "/index.html") else path[1:])
             ctype = mimetypes.guess_type(f.name)[0] or "application/octet-stream"
             return self._send(200, f.read_bytes(), f"{ctype}; charset=utf-8")
@@ -245,6 +274,42 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"error": f"busy: {e}"}, 503)
         finally:
             store.close()
+
+    def do_POST(self):
+        """Analyst actions: label an entity, or retrain the scoring weights from the labels."""
+        if self.headers.get("Host", "") not in self.server.allowed_hosts:
+            return self._send(421, b"wrong host", "text/plain")
+        origin = self.headers.get("Origin")
+        if origin is not None and origin not in {f"http://{h}" for h in self.server.allowed_hosts}:
+            return self._json({"error": "cross-origin request refused"}, 403)
+        token = self.headers.get("X-Token", "")  # header only: a link or form can never carry it
+        if not hmac.compare_digest(token.encode("utf-8", "replace"), self.server.token.encode()):
+            return self._json({"error": "unauthorised"}, 403)
+        if not (self.headers.get("Content-Type", "").split(";")[0].strip() == "application/json"):
+            return self._json({"error": "JSON body required"}, 415)
+        try:
+            n = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            n = -1
+        if not 0 < n <= MAX_BODY:
+            return self._json({"error": "bad request size"}, 413)
+        try:
+            body = json.loads(self.rfile.read(n))
+            if not isinstance(body, dict):
+                raise ValueError("expected a JSON object")
+        except ValueError as e:
+            return self._json({"error": f"bad JSON: {e}"}, 400)
+        path = urlsplit(self.path).path
+        try:
+            if path == "/api/label":
+                return self._json(apply_label(self.server.db, body))
+            if path == "/api/retrain":
+                return self._json(retrain(self.server.db))
+            return self._json({"error": "not found"}, 404)
+        except ValueError as e:
+            return self._json({"error": str(e)}, 400)
+        except sqlite3.OperationalError as e:
+            return self._json({"error": f"busy, try again: {e}"}, 503)
 
     def _events(self):
         """Server-sent events: a 'change' whenever another process commits to the engagement."""
@@ -280,10 +345,55 @@ class Handler(BaseHTTPRequestHandler):
             store.close()
 
 
+def _rescore(store: Store) -> None:
+    from ..config import load_weights
+    from ..resolve import Resolver
+    Resolver(store, load_weights()).rescore_all()
+
+
+def apply_label(db: Path, body: dict) -> dict:
+    """Record an analyst verdict from the UI and rescore. A running agent session keeps working: the
+    label is a small committed write, and the harness reads labels whenever it scores or pivots."""
+    eid, verdict = str(body.get("id") or ""), str(body.get("verdict") or "")
+    note = body.get("note")
+    if verdict not in UI_VERDICTS:
+        raise ValueError(f"verdict must be one of {', '.join(UI_VERDICTS)}")
+    if note is not None and (not isinstance(note, str) or len(note) > 500):
+        raise ValueError("note must be text of at most 500 characters")
+    store = Store(db)
+    try:
+        ent = store.resolve_ref(eid)
+        if ent["is_subject"] and verdict != "confirmed":
+            raise ValueError("seeds are the principal's by definition and cannot be flagged")
+        store.set_label(ent["id"], verdict, note or None, "ui")
+        _rescore(store)
+        row = store.entity(ent["id"])
+        return {"id": ent["id"], "verdict": verdict, "confidence": round(row["confidence"], 3),
+                "training": training(store)}
+    finally:
+        store.close()
+
+
+def retrain(db: Path) -> dict:
+    """Refit the scoring weights from this engagement's labels (accepted only if cross-validation
+    improves), then rescore with whatever weights are now in force."""
+    from ..evaluate import tune
+    report = tune([db])
+    store = Store(db)
+    try:
+        if report.get("accepted"):
+            _rescore(store)
+        out = {k: report.get(k) for k in ("labels", "positives", "accepted", "reason", "cv")}
+        out["training"] = training(store)
+        return out
+    finally:
+        store.close()
+
+
 def run_ui(db: Path, port: int = 8765, open_browser: bool = True, token: str | None = None) -> None:
     srv = UIServer(db, port, token)
     print(f"Live view of {db.name}: {srv.url}")
-    print("Read-only. Leave this running beside the CLI or an agent session; Ctrl-C to stop.")
+    print("Leave this running beside the CLI or an agent session; Ctrl-C to stop. It writes only analyst labels.")
     if open_browser:
         import webbrowser
         threading.Timer(0.5, webbrowser.open, (srv.url,)).start()

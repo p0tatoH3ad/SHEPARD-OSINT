@@ -60,6 +60,29 @@ _NEWS_WORDS = ("news", "times", "tribune", "herald", "gazette", "chronicle", "jo
                "observer", "dispatch", "sentinel", "examiner", "register", "bulletin")
 
 
+# Platform icons bundled with the UI (Simple Icons, CC0): host -> icon slug.
+HOST_ICON = {
+    "instagram.com": "instagram", "facebook.com": "facebook", "fb.com": "facebook", "twitter.com": "x", "x.com": "x",
+    "tiktok.com": "tiktok", "youtube.com": "youtube", "youtu.be": "youtube", "reddit.com": "reddit",
+    "github.com": "github", "threads.net": "threads", "threads.com": "threads", "bsky.app": "bluesky",
+    "snapchat.com": "snapchat", "pinterest.com": "pinterest", "haveibeenpwned.com": "haveibeenpwned",
+    "wikipedia.org": "wikipedia", "archive.org": "internetarchive", "chess.com": "chessdotcom",
+    "lichess.org": "lichess", "strava.com": "strava", "spotify.com": "spotify", "discord.com": "discord",
+    "discord.gg": "discord", "telegram.me": "telegram", "t.me": "telegram", "twitch.tv": "twitch",
+    "medium.com": "medium", "substack.com": "substack", "mastodon.social": "mastodon", "tumblr.com": "tumblr",
+    "flickr.com": "flickr", "vimeo.com": "vimeo", "soundcloud.com": "soundcloud", "gitlab.com": "gitlab",
+    "steamcommunity.com": "steam", "keybase.io": "keybase", "linktr.ee": "linktree", "patreon.com": "patreon",
+    "behance.net": "behance", "dribbble.com": "dribbble", "deviantart.com": "deviantart", "imgur.com": "imgur",
+    "goodreads.com": "goodreads", "letterboxd.com": "letterboxd", "quora.com": "quora", "vk.com": "vk",
+    "whatsapp.com": "whatsapp", "wa.me": "whatsapp", "gravatar.com": "gravatar", "wordpress.com": "wordpress",
+    "etsy.com": "etsy", "ebay.com": "ebay", "venmo.com": "venmo", "paypal.com": "paypal", "paypal.me": "paypal",
+    "cash.app": "cashapp",
+}
+# Platforms with no bundled logo get a lettered badge instead (e.g. LinkedIn asked Simple Icons to remove theirs).
+HOST_BADGE = {"linkedin.com": "in"}
+COLLECTOR_ICON = {"hibp": "haveibeenpwned", "wayback": "internetarchive"}
+
+
 def host_of(url: str | None) -> str:
     try:
         h = (urlsplit(url or "").hostname or "").lower()
@@ -90,6 +113,38 @@ def observation_category(collector: str, source_url: str | None, entity_value: s
         url = entity_value if collector == "search" else source_url
         return host_category(url) or base
     return base
+
+
+def _host_key(host: str, table: dict) -> str | None:
+    parts = host.split(".")
+    for i in range(len(parts) - 1):  # m.facebook.com -> facebook.com; en.wikipedia.org -> wikipedia.org
+        key = ".".join(parts[i:])
+        if key in table:
+            return table[key]
+    return None
+
+
+def source_icon(ent, observations) -> dict:
+    """How the UI should mark where an item was found: a platform icon, a lettered badge, or nothing
+    (the UI then draws a generic glyph for the item's type and category)."""
+    urls = []
+    if ent["etype"] in ("Account", "URL"):
+        urls.append(ent["value"])
+    urls += [o["source_url"] for o in observations if o["source_url"]]
+    for u in urls:
+        h = host_of(u)
+        if not h:
+            continue
+        icon = _host_key(h, HOST_ICON)
+        if icon:
+            return {"icon": icon, "host": h}
+        badge = _host_key(h, HOST_BADGE)
+        if badge:
+            return {"badge": badge, "host": h}
+    for o in observations:
+        if o["collector"] in COLLECTOR_ICON:
+            return {"icon": COLLECTOR_ICON[o["collector"]], "host": None}
+    return {"host": host_of(urls[0]) if urls else None}
 
 
 def entity_category(ent, observations, associate=None) -> tuple[str, list[str]]:

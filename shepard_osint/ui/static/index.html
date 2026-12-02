@@ -31,11 +31,14 @@
     </section>
     <section>
       <h2>Show</h2>
-      <label class="check"><input type="checkbox" id="f-attributed"> Attributed to the principal only</label>
-      <label class="check"><input type="checkbox" id="f-third" checked> Relatives, associates, third parties</label>
-      <label class="check"><input type="checkbox" id="f-plumbing"> Image hashes and search queries</label>
-      <label class="range">Minimum confidence <output id="f-min-out">0.00</output>
-        <input type="range" id="f-min" min="0" max="1" step="0.05" value="0"></label>
+      <label class="switch"><input type="checkbox" id="f-low"><span class="track"></span>
+        Low-confidence hits <span class="n" id="n-low">0</span></label>
+      <label class="switch"><input type="checkbox" id="f-flagged"><span class="track"></span>
+        Flagged false positives <span class="n" id="n-flagged">0</span></label>
+      <label class="switch"><input type="checkbox" id="f-third" checked><span class="track"></span>
+        Relatives &amp; associates</label>
+      <label class="switch"><input type="checkbox" id="f-plumbing"><span class="track"></span>
+        Image hashes &amp; search queries</label>
     </section>
     <section>
       <h2>Types</h2>
@@ -44,23 +47,30 @@
     <section>
       <h2>Layout</h2>
       <select id="layout">
-        <option value="cose">Force (relationships)</option>
+        <option value="map">Map: principal and sources</option>
+        <option value="cose">Relationships (force)</option>
         <option value="concentric">Rings by hop from seeds</option>
         <option value="breadthfirst">Tree from seeds</option>
       </select>
-      <button id="relayout" type="button">Re-arrange</button>
-      <button id="fit" type="button">Fit</button>
+      <div class="btnrow">
+        <button id="fit" type="button">Fit</button>
+        <button id="relayout" type="button">Re-arrange</button>
+        <button id="collapse" type="button" title="Collapse expanded groups">Collapse</button>
+      </div>
     </section>
     <section class="keys">
       <h2>Markers</h2>
       <ul>
+        <li><span class="mk mk-principal"></span>Principal</li>
         <li><span class="mk mk-seed"></span>Seed (known selector)</li>
-        <li><span class="mk mk-confirmed"></span>Analyst-confirmed</li>
+        <li><span class="mk mk-confirmed"></span>Confirmed by you</li>
+        <li><span class="mk mk-flagged">✗</span>Flagged false positive (red)</li>
+        <li><span class="mk mk-low"></span>Low confidence (grey)</li>
         <li><span class="mk mk-third"></span>Third party (not investigated)</li>
         <li><span class="mk mk-unverified"></span>Seen only in page content</li>
-        <li><span class="mk mk-rejected"></span>Rejected / namesake</li>
       </ul>
-      <p class="hint">Size grows with confidence that it belongs to the principal.</p>
+      <p class="hint">Each tile shows where the item was found: the platform's logo, or a symbol for brokers,
+        breaches, news and so on. Groups show up to 12 items; click "+N" or the group label for the rest.</p>
     </section>
   </aside>
 
@@ -77,10 +87,12 @@
       <button role="tab" data-tab="associates">Associates</button>
       <button role="tab" data-tab="activity">Activity</button>
       <button role="tab" data-tab="review">Review</button>
+      <button role="tab" data-tab="training">Training</button>
       <button role="tab" data-tab="coverage">Coverage</button>
     </nav>
     <div id="tab-body" class="tab-body"></div>
   </aside>
 </main>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
 </body>
 </html>

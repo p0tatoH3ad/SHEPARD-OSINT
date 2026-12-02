@@ -116,10 +116,14 @@ This repo is a ready-made Claude Code project:
   break attributions). Each can use only the harness tools.
 
 ```powershell
-$env:OSINT_ENGAGEMENT_DB = "D:\engagements\jdoe.db"
-$env:OSINT_BUDGET_USD = "10"
-claude
+powershell -ExecutionPolicy Bypass -File "C:\path\to\SHEPARD-OSINT\scripts\investigate.ps1" -Engagement D:\engagements\jdoe.db -Budget 10
 ```
+The launcher works from any folder. It points the MCP server at the engagement, loads API keys saved with
+`setx`, refreshes `PATH`, and starts Claude Code in **manual** permission mode, so sensitive steps
+(data-broker pages, searches on the principal's email or phone) come to you as approval prompts instead of
+being refused by auto mode's check. Install the CLI first if needed (`irm https://claude.ai/install.ps1 | iex`).
+If you use plugins whose hooks run on Node.js, install Node.js too (`winget install OpenJS.NodeJS.LTS`).
+
 Then type `/investigate`. The session holds the engagement lock, logs every tool call with provenance and
 evidence, and writes the report next to the database. Run `ui` alongside to watch the graph grow.
 

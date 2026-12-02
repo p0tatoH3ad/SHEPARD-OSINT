@@ -177,6 +177,12 @@ class UIServer(ThreadingHTTPServer):
     def url(self) -> str:
         return f"http://127.0.0.1:{self.port}/?t={self.token}"
 
+    def handle_error(self, request, client_address):
+        import sys
+        if isinstance(sys.exception(), (ConnectionError, TimeoutError)):
+            return  # browser closed a tab or reloaded mid-stream: not an error
+        super().handle_error(request, client_address)
+
 
 class Handler(BaseHTTPRequestHandler):
     server: UIServer

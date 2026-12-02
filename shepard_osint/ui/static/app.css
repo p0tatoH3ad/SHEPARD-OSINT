@@ -59,6 +59,7 @@ input[type=search] { width: 100%; background: var(--surface); border: 1px solid 
 .graph-wrap { position: relative; min-width: 0; background: var(--graph-bg); }
 #graph { position: absolute; inset: 0; }
 .empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); padding: 40px; text-align: center; }
+[hidden] { display: none !important; }
 
 .panel { border-left: 1px solid var(--border); background: var(--surface); display: flex; flex-direction: column; min-height: 0; }
 .tabs { display: flex; gap: 2px; padding: 8px 8px 0; border-bottom: 1px solid var(--border); flex-wrap: wrap; }

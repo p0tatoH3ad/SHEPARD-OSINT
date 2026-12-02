@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OSINT Live View</title>
+<link rel="stylesheet" href="/app.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.28.1/cytoscape.min.js"></script>
+<script src="/app.js" defer></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="title">
+    <span class="eyebrow">Exposure assessment</span>
+    <h1 id="principal">Loading…</h1>
+  </div>
+  <div class="stats" id="stats"></div>
+  <div class="live" id="live"><span class="dot"></span><span id="live-text">Connecting</span></div>
+</header>
+
+<main class="layout">
+  <aside class="filters" aria-label="Filters and legend">
+    <section>
+      <h2>Search</h2>
+      <input id="search" type="search" placeholder="Value contains…" autocomplete="off">
+    </section>
+    <section>
+      <h2>Where it was found</h2>
+      <p class="hint">Colour of each item. Click to show or hide.</p>
+      <ul id="legend" class="legend"></ul>
+    </section>
+    <section>
+      <h2>Show</h2>
+      <label class="check"><input type="checkbox" id="f-attributed"> Attributed to the principal only</label>
+      <label class="check"><input type="checkbox" id="f-third" checked> Relatives, associates, third parties</label>
+      <label class="check"><input type="checkbox" id="f-plumbing"> Image hashes and search queries</label>
+      <label class="range">Minimum confidence <output id="f-min-out">0.00</output>
+        <input type="range" id="f-min" min="0" max="1" step="0.05" value="0"></label>
+    </section>
+    <section>
+      <h2>Types</h2>
+      <ul id="types" class="types"></ul>
+    </section>
+    <section>
+      <h2>Layout</h2>
+      <select id="layout">
+        <option value="cose">Force (relationships)</option>
+        <option value="concentric">Rings by hop from seeds</option>
+        <option value="breadthfirst">Tree from seeds</option>
+      </select>
+      <button id="relayout" type="button">Re-arrange</button>
+      <button id="fit" type="button">Fit</button>
+    </section>
+    <section class="keys">
+      <h2>Markers</h2>
+      <ul>
+        <li><span class="mk mk-seed"></span>Seed (known selector)</li>
+        <li><span class="mk mk-confirmed"></span>Analyst-confirmed</li>
+        <li><span class="mk mk-third"></span>Third party (not investigated)</li>
+        <li><span class="mk mk-unverified"></span>Seen only in page content</li>
+        <li><span class="mk mk-rejected"></span>Rejected / namesake</li>
+      </ul>
+      <p class="hint">Size grows with confidence that it belongs to the principal.</p>
+    </section>
+  </aside>
+
+  <section class="graph-wrap" aria-label="Relationship graph">
+    <div id="graph"></div>
+    <div id="empty" class="empty" hidden>No entities yet. Seed the engagement and start a run; this view updates by itself.</div>
+    <div id="cdn-error" class="empty" hidden>The graph library could not load (it comes from cdnjs.cloudflare.com). The panels on the right still work.</div>
+  </section>
+
+  <aside class="panel" aria-label="Details">
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="detail" aria-selected="true">Detail</button>
+      <button role="tab" data-tab="risks">Risks</button>
+      <button role="tab" data-tab="associates">Associates</button>
+      <button role="tab" data-tab="activity">Activity</button>
+      <button role="tab" data-tab="review">Review</button>
+      <button role="tab" data-tab="coverage">Coverage</button>
+    </nav>
+    <div id="tab-body" class="tab-body"></div>
+  </aside>
+</main>
+</body>
+</html>

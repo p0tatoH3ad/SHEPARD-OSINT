@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# Engagement data: never commit (consent docs, evidence, findings, reports)
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.lock
+*.sealed
+*-evidence/
+evidence/
+engagements/
+reports/
+consent*.txt
+consent*.pdf
+*.osint-seal
+
+# Secrets / local config
+.env
+.env.*
+.claude/settings.local.json

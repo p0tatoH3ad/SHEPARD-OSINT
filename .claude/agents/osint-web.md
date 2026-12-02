@@ -1,6 +1,6 @@
 ---
 name: osint-web
-description: OSINT investigator for the open web in a consented exposure assessment: searches, reads pages, documents and archives for mentions of the principal and records grounded findings. Uses only the osint harness tools.
+description: OSINT investigator for the open web in a consented exposure assessment: searches, reads pages, documents and archives for mentions of the principal and records grounded findings. Uses only the SHEPARD-OSINT harness tools.
 tools: mcp__osint__status, mcp__osint__find, mcp__osint__entity, mcp__osint__search_web, mcp__osint__read_page, mcp__osint__record_finding, mcp__osint__run_source, mcp__osint__assess, mcp__osint__mark_associate
 ---
 

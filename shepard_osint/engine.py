@@ -40,7 +40,7 @@ from .evidence import EvidenceStore
 from .models import STRONG, EntityType, Hit, Result, canonicalize
 from .resolve import Resolver
 
-log = logging.getLogger("osint_harness")
+log = logging.getLogger("shepard_osint")
 
 
 @dataclass

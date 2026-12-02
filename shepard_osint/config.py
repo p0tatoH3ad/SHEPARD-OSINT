@@ -1,6 +1,6 @@
 """Learned, engagement-independent state: resolver weights and site reliability.
 
-Lives in OSINT_HARNESS_HOME (default ~/.osint-harness). Nothing here may contain
+Lives in SHEPARD_OSINT_HOME (default ~/.shepard-osint). Nothing here may contain
 personal data: only feature weights, metrics, and site names. Engagement data stays
 in the per-engagement database so that `purge` really removes it.
 """
@@ -32,7 +32,7 @@ DEFAULT_WEIGHTS: dict[str, float] = {
 
 
 def home() -> Path:
-    return Path(os.environ.get("OSINT_HARNESS_HOME") or Path.home() / ".osint-harness")
+    return Path(os.environ.get("SHEPARD_OSINT_HOME") or Path.home() / ".shepard-osint")
 
 
 def _read(path: Path, default):

@@ -5,11 +5,11 @@ import json
 import unittest
 from unittest import mock
 
-from osint_harness.collectors.base import HttpResponse
-from osint_harness.collectors.page import PageFetch
-from osint_harness.engine import Engine, EngineConfig
-from osint_harness.mcp_server import TOOLS, HarnessServer, serve
-from osint_harness.models import EntityType as T, Hit
+from shepard_osint.collectors.base import HttpResponse
+from shepard_osint.collectors.page import PageFetch
+from shepard_osint.engine import Engine, EngineConfig
+from shepard_osint.mcp_server import TOOLS, HarnessServer, serve
+from shepard_osint.models import EntityType as T, Hit
 
 from .test_core import Base, Fake
 

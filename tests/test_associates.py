@@ -7,10 +7,10 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
-from osint_harness.__main__ import main as cli
-from osint_harness.collectors.llm_extract import ground
-from osint_harness.models import EntityType as T, Hit, normalize_relationship
-from osint_harness.report import render
+from shepard_osint.__main__ import main as cli
+from shepard_osint.collectors.llm_extract import ground
+from shepard_osint.models import EntityType as T, Hit, normalize_relationship
+from shepard_osint.report import render
 
 from .test_core import Base, Fake
 

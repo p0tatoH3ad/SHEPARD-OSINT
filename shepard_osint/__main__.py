@@ -1,4 +1,4 @@
-"""CLI: python -m osint_harness --db engagement.db <command> ...
+"""CLI: python -m shepard_osint --db engagement.db <command> ...
 
 Exit codes: 0 ok · 1 error · 3 run finished but coverage is incomplete (see report).
 """
@@ -115,7 +115,7 @@ def _run_args(r):
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="osint_harness")
+    p = argparse.ArgumentParser(prog="shepard_osint")
     p.add_argument("--db", type=Path, help="engagement database (one file per engagement)")
     p.add_argument("-v", "--verbose", action="count", default=0, help="-v info, -vv debug")
     sub = p.add_subparsers(dest="cmd", required=True)

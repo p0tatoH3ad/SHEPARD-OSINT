@@ -20,10 +20,10 @@ from urllib.parse import urljoin, urlsplit
 
 from ..models import EntityType, Hit, Result
 
-USER_AGENT = "osint-harness/0.3"
+USER_AGENT = "SHEPARD-OSINT/0.4"
 # API keys collectors read from the environment. Subprocess tools never get them.
 SECRET_ENV = ("HIBP_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "BRAVE_API_KEY", "PDL_API_KEY",
-              "TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "OSINT_HARNESS_PASSPHRASE")
+              "TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "SHEPARD_OSINT_PASSPHRASE")
 MAX_BODY = 50 * 1024 * 1024  # refuse to buffer more than 50 MB from one response
 
 

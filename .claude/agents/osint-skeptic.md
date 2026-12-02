@@ -1,6 +1,6 @@
 ---
 name: osint-skeptic
-description: Skeptic reviewer for a consented OSINT exposure assessment. Tries to break attributions of high-impact findings (namesake, shared or recycled handle, family member, stale or aggregated data) and records a skeptic verdict for each. Uses only the osint harness tools.
+description: Skeptic reviewer for a consented OSINT exposure assessment. Tries to break attributions of high-impact findings (namesake, shared or recycled handle, family member, stale or aggregated data) and records a skeptic verdict for each. Uses only the SHEPARD-OSINT harness tools.
 tools: mcp__osint__status, mcp__osint__find, mcp__osint__entity, mcp__osint__read_page, mcp__osint__assess
 ---
 

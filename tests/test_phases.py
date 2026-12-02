@@ -12,29 +12,29 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from osint_harness import assess, config, evaluate, exports, seal
-from osint_harness.__main__ import main as cli
-from osint_harness.collectors import base
-from osint_harness.collectors.base import Collector, CollectorContext, HttpResponse
-from osint_harness.collectors.bbot import parse_events
-from osint_harness.collectors.holehe import Holehe, parse_output
-from osint_harness.collectors.image import exif_hits
-from osint_harness.collectors.llm_extract import ground
-from osint_harness.collectors.maigret import parse_report
-from osint_harness.collectors.page import PageFetch, mentions_principal
-from osint_harness.collectors.pdl import PeopleDataLabs, parse_person
-from osint_harness.collectors.search import BraveSearch
-from osint_harness.collectors.twilio import parse_lookup
-from osint_harness.collectors.wayback import Wayback, split_resume
-from osint_harness.db import Store
-from osint_harness.engine import Engine, EngineConfig
-from osint_harness.evidence import EvidenceStore
-from osint_harness.llm import LLM, LLMError
-from osint_harness.models import EntityType as T, Hit, Result
-from osint_harness.report import render
-from osint_harness.resolve import Resolver, name_evidence, username_rarity
-from osint_harness.risk import assess_risks
-from osint_harness.textutil import find_emails, find_phones, html_to_text, profile_url
+from shepard_osint import assess, config, evaluate, exports, seal
+from shepard_osint.__main__ import main as cli
+from shepard_osint.collectors import base
+from shepard_osint.collectors.base import Collector, CollectorContext, HttpResponse
+from shepard_osint.collectors.bbot import parse_events
+from shepard_osint.collectors.holehe import Holehe, parse_output
+from shepard_osint.collectors.image import exif_hits
+from shepard_osint.collectors.llm_extract import ground
+from shepard_osint.collectors.maigret import parse_report
+from shepard_osint.collectors.page import PageFetch, mentions_principal
+from shepard_osint.collectors.pdl import PeopleDataLabs, parse_person
+from shepard_osint.collectors.search import BraveSearch
+from shepard_osint.collectors.twilio import parse_lookup
+from shepard_osint.collectors.wayback import Wayback, split_resume
+from shepard_osint.db import Store
+from shepard_osint.engine import Engine, EngineConfig
+from shepard_osint.evidence import EvidenceStore
+from shepard_osint.llm import LLM, LLMError
+from shepard_osint.models import EntityType as T, Hit, Result
+from shepard_osint.report import render
+from shepard_osint.resolve import Resolver, name_evidence, username_rarity
+from shepard_osint.risk import assess_risks
+from shepard_osint.textutil import find_emails, find_phones, html_to_text, profile_url
 
 from .test_core import Base, Fake
 
@@ -201,7 +201,7 @@ class Tuning(Base):
     def test_tune_accepts_better_weights_and_writes_only_weights(self):
         db = self.dir / "train.db"
         self._labelled_db(db)
-        with mock.patch.dict(os.environ, {"OSINT_HARNESS_HOME": str(self.dir / "home")}):
+        with mock.patch.dict(os.environ, {"SHEPARD_OSINT_HOME": str(self.dir / "home")}):
             rep = evaluate.tune([db], min_labels=20)
             self.assertTrue(rep["accepted"], rep)
             saved = json.loads((self.dir / "home" / "weights.json").read_text())
@@ -213,7 +213,7 @@ class Tuning(Base):
     def test_tune_refuses_too_few_labels(self):
         db = self.dir / "small.db"
         self._labelled_db(db, n=4)
-        with mock.patch.dict(os.environ, {"OSINT_HARNESS_HOME": str(self.dir / "home2")}):
+        with mock.patch.dict(os.environ, {"SHEPARD_OSINT_HOME": str(self.dir / "home2")}):
             rep = evaluate.tune([db], min_labels=20)
             self.assertFalse(rep["accepted"])
             self.assertFalse((self.dir / "home2" / "weights.json").exists())
@@ -237,7 +237,7 @@ class Tuning(Base):
                 Hit(T.ACCOUNT, "https://bad.test/canary_handle_9", "HAS_ACCOUNT", 0.6,
                     children=[Hit(T.PERSON, "Someone Else", "PROFILE_NAME", 0.8)])]
         keep = self.dir / "bench_keep.db"
-        with mock.patch.dict(os.environ, {"OSINT_HARNESS_HOME": str(self.dir / "home3")}):
+        with mock.patch.dict(os.environ, {"SHEPARD_OSINT_HOME": str(self.dir / "home3")}):
             res = run(evaluate.bench(persona, [Fake("m", {T.USERNAME}, {"canary_handle_9": hits})],
                                      EngineConfig(), keep_db=keep))
         self.assertEqual(res["found_any"], 1)
@@ -250,7 +250,7 @@ class Tuning(Base):
             async def fetch_report(self, username):
                 return ({"Liar": {"status": {"status": "Claimed"}, "url_user": f"https://liar.test/{username}"},
                          "Honest": {"status": {"status": "Available"}}}, 0, "")
-        with mock.patch.dict(os.environ, {"OSINT_HARNESS_HOME": str(self.dir / "home4")}):
+        with mock.patch.dict(os.environ, {"SHEPARD_OSINT_HOME": str(self.dir / "home4")}):
             out = run(evaluate.health(FakeMaigret(), samples=2))
             self.assertEqual(out["claimed_random_username"], ["Liar"])
             self.assertEqual(config.unreliable_sites(), {"Liar"})
@@ -524,7 +524,7 @@ class Phase5(Base):
         eng = self.engine([Fake("a", {T.USERNAME}, {"jdoe": [Hit(T.EMAIL, "e@x.test", "F", 1.0, evidence=b"raw")]})])
         eng.seed(T.USERNAME, "jdoe")
         run(eng.run())
-        with mock.patch.dict(os.environ, {"OSINT_HARNESS_MANIFEST_KEY": "k"}):
+        with mock.patch.dict(os.environ, {"SHEPARD_OSINT_MANIFEST_KEY": "k"}):
             m = exports.manifest(self.store, self.dir / "m.json")
         self.assertTrue(m["signed"])
         doc = json.loads((self.dir / "m.json").read_text())

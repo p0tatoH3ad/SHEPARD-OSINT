@@ -9,7 +9,7 @@ log-odds space:
     logit(P) = bias + sum(weight_i * feature_i)
 
 Weights start as hand-set defaults (config.DEFAULT_WEIGHTS) and are refit from
-analyst labels by `python -m osint_harness tune`. Every score stores its feature
+analyst labels by `python -m shepard_osint tune`. Every score stores its feature
 values and per-feature contributions, so the report can say *why*.
 
 Seeds score 1.0. Analyst labels override: confirmed 0.99, rejected/namesake 0.01.

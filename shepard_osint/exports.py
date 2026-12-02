@@ -16,7 +16,7 @@ from .fsutil import restrict_file
 def manifest(store: Store, out: Path) -> dict:
     """Hash-chained manifest of every observation and its evidence. Each entry's hash
     covers the previous one, so removing or editing any entry breaks the chain. If
-    OSINT_HARNESS_MANIFEST_KEY is set, the head is also HMAC-signed."""
+    SHEPARD_OSINT_MANIFEST_KEY is set, the head is also HMAC-signed."""
     eng = store.engagement()
     prev = hashlib.sha256(f"{eng['id']}|{eng['consent_sha256']}".encode()).hexdigest()
     entries = []
@@ -29,7 +29,7 @@ def manifest(store: Store, out: Path) -> dict:
         prev = hashlib.sha256((prev + json.dumps(entry, sort_keys=True)).encode()).hexdigest()
         entries.append({**entry, "chain": prev})
     doc = {"engagement": eng["id"], "consent_sha256": eng["consent_sha256"], "entries": entries, "head": prev}
-    key = os.environ.get("OSINT_HARNESS_MANIFEST_KEY")
+    key = os.environ.get("SHEPARD_OSINT_MANIFEST_KEY")
     if key:
         doc["head_hmac_sha256"] = hmac.new(key.encode(), prev.encode(), hashlib.sha256).hexdigest()
     out.write_text(json.dumps(doc, indent=1), encoding="utf-8")

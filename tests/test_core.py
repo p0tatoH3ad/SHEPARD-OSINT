@@ -8,16 +8,16 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from osint_harness.__main__ import main as cli
-from osint_harness.collectors import base
-from osint_harness.collectors.base import Collector
-from osint_harness.collectors.derive import DeriveSelectors
-from osint_harness.collectors.maigret import Maigret, parse_report
-from osint_harness.db import Store
-from osint_harness.engine import EngagementLocked, Engine, EngineConfig, _lock
-from osint_harness.evidence import EvidenceStore
-from osint_harness.models import EntityType as T, Hit, Result, canonicalize
-from osint_harness.report import code, render
+from shepard_osint.__main__ import main as cli
+from shepard_osint.collectors import base
+from shepard_osint.collectors.base import Collector
+from shepard_osint.collectors.derive import DeriveSelectors
+from shepard_osint.collectors.maigret import Maigret, parse_report
+from shepard_osint.db import Store
+from shepard_osint.engine import EngagementLocked, Engine, EngineConfig, _lock
+from shepard_osint.evidence import EvidenceStore
+from shepard_osint.models import EntityType as T, Hit, Result, canonicalize
+from shepard_osint.report import code, render
 
 
 class Fake(Collector):

@@ -1,7 +1,7 @@
 """Measure and improve the harness without training on anyone's data.
 
 Three loops, all of which keep personal data inside engagement databases and
-write only weights, site names and metrics to OSINT_HARNESS_HOME:
+write only weights, site names and metrics to SHEPARD_OSINT_HOME:
 
 * `tune`   -- refit the resolver's log-odds weights from analyst labels across
               engagement DBs. Logistic regression, L2-regularised toward the current

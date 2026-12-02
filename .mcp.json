@@ -2,7 +2,7 @@
   "mcpServers": {
     "osint": {
       "command": "python",
-      "args": ["-m", "osint_harness", "mcp", "--budget", "${OSINT_BUDGET_USD:-10}"],
+      "args": ["-m", "shepard_osint", "mcp", "--budget", "${OSINT_BUDGET_USD:-10}"],
       "env": {
         "OSINT_ENGAGEMENT_DB": "${OSINT_ENGAGEMENT_DB}"
       }

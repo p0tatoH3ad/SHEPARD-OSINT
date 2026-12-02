@@ -25,7 +25,7 @@ import re
 from .llm import PROMPT_VERSION, UNTRUSTED_NOTE, LLMError, fence
 from .models import EntityType, canonicalize
 
-log = logging.getLogger("osint_harness")
+log = logging.getLogger("shepard_osint")
 EST_COST = {"resolver": 0.06, "skeptic": 0.08, "planner": 0.10}
 ASSESSABLE = {EntityType.ACCOUNT.value, EntityType.PERSON.value, EntityType.ADDRESS.value,
               EntityType.EMAIL.value, EntityType.PHONE.value, EntityType.USERNAME.value}

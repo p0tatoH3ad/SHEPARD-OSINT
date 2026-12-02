@@ -10,16 +10,16 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from osint_harness import assess, evaluate, exports
-from osint_harness.__main__ import main as cli
-from osint_harness.collectors import image
-from osint_harness.collectors.base import _is_public, tool_env
-from osint_harness.collectors.holehe import parse_output
-from osint_harness.collectors.pdl import parse_person
-from osint_harness.engine import Engine, EngineConfig
-from osint_harness.llm import LLMError, fence
-from osint_harness.models import EntityType as T, Hit
-from osint_harness.report import render
+from shepard_osint import assess, evaluate, exports
+from shepard_osint.__main__ import main as cli
+from shepard_osint.collectors import image
+from shepard_osint.collectors.base import _is_public, tool_env
+from shepard_osint.collectors.holehe import parse_output
+from shepard_osint.collectors.pdl import parse_person
+from shepard_osint.engine import Engine, EngineConfig
+from shepard_osint.llm import LLMError, fence
+from shepard_osint.models import EntityType as T, Hit
+from shepard_osint.report import render
 
 from .test_core import Base, Fake
 from .test_phases import FakeLLM
@@ -133,7 +133,7 @@ class CollectorHonesty(unittest.TestCase):
                 run(image.exif(b"x"))
 
     def test_twilio_line_type_reaches_risk_without_carrier(self):
-        from osint_harness.collectors.twilio import parse_lookup
+        from shepard_osint.collectors.twilio import parse_lookup
         r = parse_lookup({"valid": True, "line_type_intelligence": {"type": "mobile", "carrier_name": None}}, "s")
         self.assertEqual((r.hits, r.stats["line_type"]), ([], "mobile"))
         bad = parse_lookup({"valid": False, "line_type_intelligence": {"error_code": 60600}}, "s")
@@ -148,9 +148,9 @@ class Hardening(Base):
 
     def test_tool_env_strips_anything_secret_looking(self):
         with mock.patch.dict(os.environ, {"GITHUB_TOKEN": "t", "AWS_SECRET_ACCESS_KEY": "s",
-                                          "OSINT_HARNESS_MANIFEST_KEY": "k", "MY_SETTING": "ok"}):
+                                          "SHEPARD_OSINT_MANIFEST_KEY": "k", "MY_SETTING": "ok"}):
             env = tool_env()
-        self.assertEqual({k for k in ("GITHUB_TOKEN", "AWS_SECRET_ACCESS_KEY", "OSINT_HARNESS_MANIFEST_KEY",
+        self.assertEqual({k for k in ("GITHUB_TOKEN", "AWS_SECRET_ACCESS_KEY", "SHEPARD_OSINT_MANIFEST_KEY",
                                       "MY_SETTING") if k in env}, {"MY_SETTING"})
 
     def test_fence_cannot_be_closed_by_content(self):
@@ -203,7 +203,7 @@ class HealthAndCli(unittest.TestCase):
         class Down:
             async def fetch_report(self, u):
                 return {f"S{i}": {"status": {"status": "Unknown"}} for i in range(10)}, 1, ""
-        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"OSINT_HARNESS_HOME": d}):
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"SHEPARD_OSINT_HOME": d}):
             with self.assertRaises(RuntimeError):
                 run(evaluate.health(Down(), 1))
             self.assertFalse((Path(d) / "site_trust.json").exists())

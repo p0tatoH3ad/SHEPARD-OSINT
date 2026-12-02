@@ -1,4 +1,4 @@
-# OSINT Harness: Tools, Methods & Architecture
+# SHEPARD-OSINT: Tools, Methods & Architecture
 
 Research brief, 2026-12-01. Purpose: a harness that collects from many sources, chains hits into new pivots (in the style of the agentic recon loop in frameworks like ARTEX), and writes everything to a local, per-engagement database. Use case: consented exposure assessments of principals/POIs.
 

@@ -202,7 +202,7 @@ function renderLegend() {
 
 function renderHeader(d, running) {
   document.getElementById("principal").textContent = d.engagement ? d.engagement.principal : "No engagement";
-  document.title = d.engagement ? `${d.engagement.principal} · OSINT Live View` : "OSINT Live View";
+  document.title = d.engagement ? `${d.engagement.principal} · SHEPARD-OSINT Live View` : "SHEPARD-OSINT Live View";
   const attributed = d.nodes.filter((n) => n.attributed && !n.seed).length;
   const assoc = new Set(d.nodes.filter((n) => n.associate).map((n) => n.associate.name)).size;
   const t = d.tasks || {};

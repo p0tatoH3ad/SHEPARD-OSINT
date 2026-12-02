@@ -1,6 +1,6 @@
 ---
 name: osint-records
-description: OSINT investigator for records sources in a consented exposure assessment: data brokers, phone intelligence, breach exposure, email registrations and domain/certificate data for the principal's strong selectors. Uses only the osint harness tools.
+description: OSINT investigator for records sources in a consented exposure assessment: data brokers, phone intelligence, breach exposure, email registrations and domain/certificate data for the principal's strong selectors. Uses only the SHEPARD-OSINT harness tools.
 tools: mcp__osint__status, mcp__osint__find, mcp__osint__entity, mcp__osint__run_source, mcp__osint__assess, mcp__osint__mark_associate
 ---
 

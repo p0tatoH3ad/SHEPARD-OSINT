@@ -1,6 +1,6 @@
-# osint_harness
+# SHEPARD-OSINT
 
-Consent-gated OSINT harness for exposure assessments of a consenting principal. Collectors emit typed hits;
+SHEPARD-OSINT is a consent-gated OSINT harness for exposure assessments of a consenting principal. Collectors emit typed hits;
 the engine resolves them into entities in a per-engagement SQLite database, scores how likely each one is
 to be the principal's (not a namesake's), and chains the likely ones into new pivots, best lead first. An
 optional LLM layer reads pages, adjudicates uncertain matches, challenges confident ones and plans next
@@ -8,7 +8,7 @@ steps. Reports lead with risks and remediation, explain every score, and state p
 incomplete. Core is standard-library only (Python 3.11+); tools and APIs are optional add-ons.
 
 ## Agent-driven investigations (the harness)
-An LLM investigator drives the engagement; the harness is its tool layer and its rules. `python -m osint_harness
+An LLM investigator drives the engagement; the harness is its tool layer and its rules. `python -m shepard_osint
 --db <engagement.db> mcp` serves one engagement as MCP tools (stdio). Claude Code, or any MCP client, connects and
 investigates:
 
@@ -37,8 +37,8 @@ breaches, registrations) and `osint-skeptic` (tries to break attributions). Each
 harness tools.
 
 ```powershell
-python -m osint_harness --db D:\engagements\jdoe.db init --principal "Jane Doe" --consent D:\consent\jdoe.pdf
-python -m osint_harness --db D:\engagements\jdoe.db seed --email jane@example.com --username janedoe
+python -m shepard_osint --db D:\engagements\jdoe.db init --principal "Jane Doe" --consent D:\consent\jdoe.pdf
+python -m shepard_osint --db D:\engagements\jdoe.db seed --email jane@example.com --username janedoe
 $env:OSINT_ENGAGEMENT_DB = "D:\engagements\jdoe.db"; $env:OSINT_BUDGET_USD = "10"; claude
 ```
 Then, in Claude Code: `/investigate`. The session holds the engagement lock; the report lands next to the DB.
@@ -48,12 +48,12 @@ tuning, sealing.
 
 ## Usage
 ```powershell
-python -m osint_harness --db engagements\jdoe.db init --principal "Jane Doe" --consent consent\jdoe-signed.pdf --retention-days 90
-python -m osint_harness --db engagements\jdoe.db seed --email jane@example.com --username janedoe --domain janedoe.com --address "Austin, TX"
-python -m osint_harness --db engagements\jdoe.db -v run --budget 10
-python -m osint_harness --db engagements\jdoe.db review
-python -m osint_harness --db engagements\jdoe.db label 3f5917ad --verdict namesake --note "different city, different employer"
-python -m osint_harness --db engagements\jdoe.db report --out engagements\jdoe-report.md
+python -m shepard_osint --db engagements\jdoe.db init --principal "Jane Doe" --consent consent\jdoe-signed.pdf --retention-days 90
+python -m shepard_osint --db engagements\jdoe.db seed --email jane@example.com --username janedoe --domain janedoe.com --address "Austin, TX"
+python -m shepard_osint --db engagements\jdoe.db -v run --budget 10
+python -m shepard_osint --db engagements\jdoe.db review
+python -m shepard_osint --db engagements\jdoe.db label 3f5917ad --verdict namesake --note "different city, different employer"
+python -m shepard_osint --db engagements\jdoe.db report --out engagements\jdoe-report.md
 ```
 
 | Command | Purpose |
@@ -110,7 +110,7 @@ seed or confirmed selector verbatim, enforced in code) → rescore → repeat (`
 
 ## Improvement loops (no training on personal data)
 Engagement data never leaves its database, so `purge` really deletes it. What improves over time is stored
-in `OSINT_HARNESS_HOME` (default `~/.osint-harness`) and contains only weights, site names and metrics:
+in `SHEPARD_OSINT_HOME` (default `~/.shepard-osint`) and contains only weights, site names and metrics:
 - **Labels → `tune`.** Every `label` is ground truth. `tune` fits the resolver weights by logistic regression,
   regularised toward the current weights, and accepts them only if 5-fold cross-validated log-loss improves.
   Metrics reported: precision, recall, false-attribution (namesake) rate, Brier score, calibration error.
@@ -158,9 +158,9 @@ in `OSINT_HARNESS_HOME` (default `~/.osint-harness`) and contains only weights, 
   to your Windows account). Keep engagements on a BitLocker volume as well: deleting plaintext from an SSD does
   not guarantee it is unrecoverable.
 - **Evidence integrity:** content-addressed, written atomically, verified on read; `manifest` writes a hash
-  chain over every observation (HMAC-signed if `OSINT_HARNESS_MANIFEST_KEY` is set); `verify` re-hashes all.
+  chain over every observation (HMAC-signed if `SHEPARD_OSINT_MANIFEST_KEY` is set); `verify` re-hashes all.
 
-## Collectors (`osint_harness/collectors/`)
+## Collectors (`shepard_osint/collectors/`)
 | Name | Consumes → produces | Needs |
 |---|---|---|
 | `derive` | Email → Username (weak), Domain (third-party) | — |
@@ -190,7 +190,7 @@ for "the source didn't answer properly". Return `stats["cost_usd"]` when the rea
 
 ## Scheduling monitoring (Windows)
 ```powershell
-schtasks /Create /SC WEEKLY /TN "osint-monitor-jdoe" /TR "python -m osint_harness --db C:\engagements\jdoe.db monitor --stale-days 7"
+schtasks /Create /SC WEEKLY /TN "osint-monitor-jdoe" /TR "python -m shepard_osint --db C:\engagements\jdoe.db monitor --stale-days 7"
 ```
 
 ## Tests

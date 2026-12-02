@@ -5,7 +5,7 @@ engagement is packed and encrypted as `<db>.sealed`, and the plaintext removed.
 `unseal` restores it for the next session.
 
 Backends:
-  aesgcm  AES-256-GCM, key from a passphrase (OSINT_HARNESS_PASSPHRASE or prompt)
+  aesgcm  AES-256-GCM, key from a passphrase (SHEPARD_OSINT_PASSPHRASE or prompt)
           via scrypt. Needs the `cryptography` package. Portable.
   dpapi   Windows Data Protection API: bound to the current Windows user account,
           no passphrase. Stdlib only (ctypes). Not portable across machines/users.
@@ -49,7 +49,7 @@ def backends() -> list[str]:
 
 
 def _passphrase(confirm: bool) -> str:
-    pw = os.environ.get("OSINT_HARNESS_PASSPHRASE")
+    pw = os.environ.get("SHEPARD_OSINT_PASSPHRASE")
     if not pw:
         pw = getpass.getpass("Engagement passphrase: ")
         if confirm and getpass.getpass("Repeat passphrase: ") != pw:

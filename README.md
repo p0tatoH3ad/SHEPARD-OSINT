@@ -88,7 +88,7 @@ Collectors whose dependency is missing are skipped and listed in the report's Co
 
 ## Quick start
 ```powershell
-git clone https://github.com/<you>/SHEPARD-OSINT.git
+git clone https://github.com/p0tatoH3ad/SHEPARD-OSINT.git
 cd SHEPARD-OSINT
 pip install maigret holehe            # optional, recommended
 

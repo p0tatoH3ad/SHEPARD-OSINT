@@ -265,6 +265,13 @@ removes them from Claude Code's environment, so commands the agent runs never in
 - **Data at rest.** Databases, evidence and reports contain personal data and are git-ignored. `seal` encrypts
   an engagement between sessions; keep engagements on an encrypted volume as well.
 - **One writer.** A `<db>.lock` file stops two runs or sessions driving one engagement.
+- **Agents use the harness, not the files.** `.claude/settings.json` (committed) denies every Claude Code
+  session and subagent in this project direct access to engagement data, so the MCP tools' rules cannot be
+  sidestepped: no `Read`/`Edit` of `*.db`, journals, `*_evidence/` or `*.sealed` anywhere on disk; no edits to
+  reports, locks or consent files; no `sqlite3` or `python -m shepard_osint` through Bash or PowerShell. Deny
+  rules apply in every permission mode and override any allow rule. Run CLI commands (`init`, `seed`, `label`,
+  `ui`, ...) in your own terminal. These rules stop Claude Code's tools, not arbitrary programs; for a hard
+  boundary, keep engagements on an encrypted volume outside any folder an agent works in.
 
 ## Improvement loops
 What improves is stored in `SHEPARD_OSINT_HOME` and contains only weights, site names and metrics. Engagement
@@ -304,7 +311,7 @@ shepard_osint/
   sources.py         source categories for the UI
   collectors/        one module per source
   ui/                live view server and static page
-.claude/             /investigate skill and the four subagents
+.claude/             /investigate skill, the four subagents, deny rules (settings.json)
 .mcp.json            registers the MCP server for Claude Code
 tests/               unittest suite (offline)
 shepard-osint-research.md  background research on tools and methods

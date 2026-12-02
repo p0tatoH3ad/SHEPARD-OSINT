@@ -129,9 +129,12 @@ TOOLS = [
      "description": "Entities whose analyst label would most change the picture, for the human reviewer.",
      "inputSchema": _s({"limit": {"type": "integer"}}, [])},
     {"name": "report",
-     "description": "Write the Markdown report next to the engagement database and return its path, the "
-                    "risks found, and the coverage gaps.",
-     "inputSchema": _s({}, [])},
+     "description": "Write the analyst report (Markdown) and the client report (PDF with page screenshots of "
+                    "the confident findings) next to the engagement database. Returns their paths, the risks "
+                    "found and the coverage gaps. The PDF takes a minute or two with screenshots.",
+     "inputSchema": _s({"pdf": {"type": "boolean", "description": "also write the client PDF (default true)"},
+                        "screenshots": {"type": "boolean", "description": "include page screenshots (default true)"}},
+                       [])},
 ]
 
 
@@ -485,15 +488,24 @@ class HarnessServer:
         return {"for_the_analyst": [entity_brief(e) for e in cands[:max(1, min(limit, 50))]],
                 "note": "labels are human ground truth; suggest them in your summary, do not assume them"}
 
-    async def t_report(self) -> dict:
+    async def t_report(self, pdf: bool = True, screenshots: bool = True) -> dict:
+        from .fsutil import restrict_file
         from .seal import report_path
         path = report_path(self.store.path)
         path.write_text(render(self.store), encoding="utf-8")
-        from .fsutil import restrict_file
         restrict_file(path)
+        client = None
+        if pdf:
+            from .briefing import collect, render_file
+            try:
+                data = collect(self.store)  # database reads stay on this thread
+                client = await asyncio.to_thread(
+                    render_file, data, self.store.path.with_name(self.store.path.stem + "-report.pdf"), screenshots)
+            except RuntimeError as e:
+                client = {"error": str(e)}
         risks = assess_risks(self.store, self.engine.cfg.threshold)
         diff = changes(self.store)
-        return {"path": str(path), "risks": [f"[{r.severity}] {r.title}" for r in risks],
+        return {"path": str(path), "client_report": client, "risks": [f"[{r.severity}] {r.title}" for r in risks],
                 "sources_unavailable": self.engine.skipped, "tasks": self.store.task_counts(),
                 "new_since_previous_run": len(diff["new"]) if diff else None}
 

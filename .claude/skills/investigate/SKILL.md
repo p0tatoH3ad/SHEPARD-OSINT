@@ -36,7 +36,10 @@ risks with evidence.
    nearly spent.
 6. Challenge: send `osint-skeptic` the attributed findings that matter most (home address, phones,
    personal emails, accounts with personal details). It records skeptic verdicts.
-7. `report`, then write a short summary for the analyst:
+7. `report`. It writes the analyst report (Markdown) and the client PDF, with page screenshots of the confident
+   findings, next to the engagement database; it takes a minute or two. Only attributed findings appear in the
+   PDF, so items still awaiting an analyst label are left out until they are labelled. Then write a short
+   summary for the analyst:
    - the top risks and the evidence for each;
    - findings that are attributed but contested, and what would settle them;
    - labels you recommend (`label <id> --verdict ...`) and the `review_queue` items;

@@ -147,6 +147,28 @@ entities are refused; content-only leads cannot trigger paid or active sources; 
 searches must contain a known selector; findings must quote a fetched page. The agent can move things *out*
 of scope but never into it, and cannot set analyst labels.
 
+## Client report (PDF)
+```powershell
+python -m shepard_osint --db D:\engagements\jdoe.db report --pdf                # writes jdoe-report.pdf beside the DB
+python -m shepard_osint --db D:\engagements\jdoe.db report --out C:\out\jdoe.pdf --no-screenshots
+python -m shepard_osint --db D:\engagements\jdoe.db report --out jdoe.html     # same report as one HTML file
+```
+The document a principal reads: a cover page with the overall exposure rating, a one-page summary (key numbers,
+most important risks, where the information was found), the risks with recommended actions and clickable
+opt-out links, then the findings grouped by source category in the live UI's colours. Pages and accounts get a
+card with a link and a screenshot of the page; breaches, broker records and registrations sit in compact
+tables. It closes with relatives and associates (recorded only) and a short method and coverage note.
+
+Only **attributed** findings appear: seeds, analyst-confirmed items, and anything at or above the attribution
+threshold, excluding namesakes and third parties. Label the review queue first for a complete report. The
+`/investigate` agent's `report` tool writes the same PDF.
+
+Rendering uses an installed Edge or Chrome in headless mode (set `SHEPARD_OSINT_BROWSER` to choose one).
+Screenshots are taken when the report is built, each in a fresh, throwaway browser profile (no cookies or
+logins), only for public http(s) addresses, at most `--max-screenshots` pages (default 40). Some sites show a
+bot-check page to automated viewers; the report says so. The PDF is self-contained, sealed and purged with the
+engagement, and git-ignored.
+
 ## Live UI
 ```powershell
 python -m shepard_osint --db D:\engagements\jdoe.db ui [--port 8765] [--no-browser]
@@ -176,7 +198,8 @@ cytoscape.js, is bundled).
 | `monitor --stale-days 7` | Re-check sources older than N days, then run; the report shows what is new and what disappeared |
 | `mcp` | Serve the engagement as MCP tools over stdio (`--budget`, `--collectors`, `--max-depth`, `--agent-floor`) |
 | `ui` | Live local web view (`--port`, `--no-browser`) |
-| `report --out` | Risks and remediation, changes, attributed findings with reasons and chains, associates, review queue, coverage |
+| `report --pdf` | Client report: a presentable PDF of the confident findings with links and page screenshots (see below) |
+| `report --out x.md` | Analyst report: risks, changes, attributed findings with reasons and chains, associates, review queue, coverage |
 | `status` / `entities` / `review` / `queue` | State; entities with scores; most decision-relevant unlabelled items; next tasks |
 | `label REF --verdict confirmed\|rejected\|namesake\|unsure` | Analyst ground truth (`--note`) |
 | `merge SRC DST` | Two entities are the same thing; provenance moves to DST |

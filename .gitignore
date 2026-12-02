@@ -16,6 +16,8 @@ venv/
 *_evidence/
 evidence/
 *-report.md
+*-report.pdf
+*-report.html
 *manifest*.json
 nodes.csv
 edges.csv

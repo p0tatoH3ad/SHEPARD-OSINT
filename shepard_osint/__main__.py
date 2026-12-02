@@ -85,9 +85,9 @@ def build_engine(store: Store, db: Path, args) -> Engine:
 
 
 def purge(db: Path) -> list[Path]:
-    from .seal import report_path, sealed_path
+    from .seal import report_files, sealed_path
     targets = [db, Path(str(db) + "-journal"), Path(str(db) + ".lock"), evidence_dir_for(db), sealed_path(db),
-               report_path(db)]
+               *report_files(db)]
     removed = []
     for t in targets:
         if t.is_dir():
@@ -147,8 +147,11 @@ def build_parser() -> argparse.ArgumentParser:
     ui.add_argument("--no-browser", action="store_true", help="print the URL instead of opening a browser")
 
     sub.add_parser("status")
-    rep = sub.add_parser("report")
-    rep.add_argument("--out", type=Path)
+    rep = sub.add_parser("report", help="analyst report (Markdown) or client report (--pdf / --out x.pdf|x.html)")
+    rep.add_argument("--out", type=Path, help=".md (default: print), .pdf or .html")
+    rep.add_argument("--pdf", action="store_true", help="write the client PDF beside the database")
+    rep.add_argument("--no-screenshots", action="store_true", help="client report without page screenshots")
+    rep.add_argument("--max-screenshots", type=int, default=40)
 
     e = sub.add_parser("entities", help="list entities with ids, scores and reasons")
     e.add_argument("--type")
@@ -336,6 +339,13 @@ def _dispatch(args, store: Store) -> int:
         state = "closed" if eng["closed_at"] else "expired" if store.retention_expired() else "open"
         print(f"{eng['principal_name']} · {state} · tasks {store.task_counts()} · entities {len(store.entities())}"
               f" · labels {len(store.labels())} · spend ${store.spend():.2f}")
+    elif args.cmd == "report" and (args.pdf or (args.out and args.out.suffix.lower() in (".pdf", ".html", ".htm"))):
+        from .briefing import generate
+        out = args.out or args.db.with_name(args.db.stem + "-report.pdf")
+        print("Building the client report" + ("" if args.no_screenshots else " (capturing page screenshots)") + "...")
+        res = generate(store, out, screenshots=not args.no_screenshots, max_shots=args.max_screenshots)
+        print(f"Report written to {res['path']}: {res['findings']} findings, {res['risks']} risks"
+              + ("" if args.no_screenshots else f", {res['screenshots']}/{res['screenshots_wanted']} screenshots"))
     elif args.cmd == "report":
         md = render(store)
         if args.out:

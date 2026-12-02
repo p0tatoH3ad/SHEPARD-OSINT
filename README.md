@@ -148,6 +148,9 @@ searches must contain a known selector; findings must quote a fetched page. The 
 of scope but never into it, and cannot set analyst labels.
 
 ## Client report (PDF)
+**Example:** [docs/sample-exposure-assessment.pdf](docs/sample-exposure-assessment.pdf). The principal, sites and
+records in it are fictional, and the screenshots are of mock pages.
+
 ```powershell
 python -m shepard_osint --db D:\engagements\jdoe.db report --pdf                # writes jdoe-report.pdf beside the DB
 python -m shepard_osint --db D:\engagements\jdoe.db report --out C:\out\jdoe.pdf --no-screenshots

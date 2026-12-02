@@ -85,8 +85,9 @@ def build_engine(store: Store, db: Path, args) -> Engine:
 
 
 def purge(db: Path) -> list[Path]:
-    from .seal import sealed_path
-    targets = [db, Path(str(db) + "-journal"), Path(str(db) + ".lock"), evidence_dir_for(db), sealed_path(db)]
+    from .seal import report_path, sealed_path
+    targets = [db, Path(str(db) + "-journal"), Path(str(db) + ".lock"), evidence_dir_for(db), sealed_path(db),
+               report_path(db)]
     removed = []
     for t in targets:
         if t.is_dir():
@@ -428,7 +429,7 @@ def _dispatch(args, store: Store) -> int:
         store.close()
         for path in purge(args.db):
             print(f"deleted {path}")
-        print("Reports, manifests and exports written with --out are not tracked; delete them separately.")
+        print("Files written with --out (reports, manifests, exports) are not tracked; delete them separately.")
     return 0
 
 
@@ -436,6 +437,8 @@ def _mcp(args, store: Store) -> int:
     from .engine import _lock
     from .mcp_server import HarnessServer, serve
     store.verify_consent()
+    from .config import load_user_keys
+    load_user_keys()  # keys stay out of the agent's own environment (see scripts/investigate.ps1)
     cfg = EngineConfig(budget_usd=args.budget, max_depth=args.max_depth, agent_floor=args.agent_floor,
                        rounds=1, workers=4)
     loaded, skipped = load_collectors(args.collectors, False)

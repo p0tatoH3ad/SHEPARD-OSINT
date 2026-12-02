@@ -13,7 +13,13 @@ venv/
 *.lock
 *.sealed
 *-evidence/
+*_evidence/
 evidence/
+*-report.md
+*manifest*.json
+nodes.csv
+edges.csv
+graph.json
 engagements/
 reports/
 consent*.txt

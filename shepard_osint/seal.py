@@ -32,6 +32,11 @@ MAGIC = b"OSINTSEAL1\n"
 _SESSION: dict[str, str] = {}
 
 
+def report_path(db: Path) -> Path:
+    """Where the MCP `report` tool writes the engagement report (beside the database)."""
+    return db.with_name(db.stem + "-report.md")
+
+
 def sealed_path(db: Path) -> Path:
     return Path(str(db) + ".sealed")
 
@@ -111,7 +116,7 @@ def seal(db: Path, evidence_dir: Path, backend: str | None = None) -> Path:
                            "or run on Windows (dpapi)")
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        for p in (db, Path(str(db) + "-journal")):
+        for p in (db, Path(str(db) + "-journal"), report_path(db)):
             if p.exists():
                 z.write(p, p.name)
         if evidence_dir.is_dir():
@@ -139,6 +144,7 @@ def seal(db: Path, evidence_dir: Path, backend: str | None = None) -> Path:
         _SESSION.clear()
     db.unlink()
     Path(str(db) + "-journal").unlink(missing_ok=True)
+    report_path(db).unlink(missing_ok=True)
     if evidence_dir.is_dir():
         shutil.rmtree(evidence_dir)
     return out
@@ -163,7 +169,7 @@ def unseal(db: Path, evidence_dir: Path) -> None:
     if db.exists() or evidence_dir.exists():
         raise RuntimeError("plaintext engagement files already exist; refusing to overwrite")
     plain = _open(src)
-    allowed_top = {db.name, db.name + "-journal", evidence_dir.name}
+    allowed_top = {db.name, db.name + "-journal", report_path(db).name, evidence_dir.name}
     with zipfile.ZipFile(io.BytesIO(plain)) as z:
         for name in z.namelist():
             parts = Path(name).parts
@@ -173,6 +179,7 @@ def unseal(db: Path, evidence_dir: Path) -> None:
         z.extractall(db.parent)
     from .fsutil import restrict_dir, restrict_file
     restrict_file(db)
+    restrict_file(report_path(db))
     if evidence_dir.is_dir():
         restrict_dir(evidence_dir)
         for f in evidence_dir.iterdir():

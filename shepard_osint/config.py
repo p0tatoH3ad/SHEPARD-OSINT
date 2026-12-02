@@ -79,3 +79,35 @@ def append_history(record: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "a", encoding="utf-8") as f:
         f.write(json.dumps(record, sort_keys=True) + "\n")
+
+
+API_KEYS = ("BRAVE_API_KEY", "HIBP_API_KEY", "PDL_API_KEY", "TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN",
+            "ANTHROPIC_API_KEY", "SHEPARD_OSINT_MANIFEST_KEY")
+
+
+def load_user_keys() -> list[str]:
+    """Windows: read API keys saved with `setx` straight from the user's registry environment.
+
+    The MCP server does this itself so the launcher need not put keys in Claude Code's environment,
+    where every shell command the agent runs would inherit them. Keys already set win. Set
+    SHEPARD_OSINT_NO_REGISTRY=1 to disable (the test suite does).
+    """
+    if os.name != "nt" or os.environ.get("SHEPARD_OSINT_NO_REGISTRY"):
+        return []
+    import winreg
+    loaded = []
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as k:
+            for name in API_KEYS:
+                if os.environ.get(name):
+                    continue
+                try:
+                    value, _ = winreg.QueryValueEx(k, name)
+                except FileNotFoundError:
+                    continue
+                if isinstance(value, str) and value:
+                    os.environ[name] = value
+                    loaded.append(name)
+    except OSError:
+        pass
+    return loaded

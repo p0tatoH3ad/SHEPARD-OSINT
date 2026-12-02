@@ -16,28 +16,32 @@ param(
     [ValidateSet("manual", "acceptEdits", "plan", "auto")][string]$PermissionMode = "manual"
 )
 $ErrorActionPreference = "Stop"
-if (-not (Test-Path $Engagement -PathType Leaf)) {
+if (-not (Test-Path -LiteralPath $Engagement -PathType Leaf)) {
     Write-Host "Engagement database not found: $Engagement" -ForegroundColor Red
     Write-Host "Create one first: python -m shepard_osint --db <path\to\name.db> init --principal ""Name"" --consent <consent file>"
     exit 1
 }
-$Db = (Resolve-Path $Engagement).Path
+if ($Budget -le 0 -or $Budget -gt 1000) { throw "Budget must be between 0 and 1000 USD" }
+$Db = (Resolve-Path -LiteralPath $Engagement).Path
 $env:OSINT_ENGAGEMENT_DB = $Db
 $env:OSINT_BUDGET_USD = "$Budget"
 
-# Terminals inherit the environment of the app that opened them, so keys saved with setx and tools
-# installed since (Node.js for plugin hooks, maigret, exiftool) are invisible until reloaded.
+# Terminals inherit the environment of the app that opened them, so tools installed since
+# (Node.js for plugin hooks, maigret, exiftool) are invisible until PATH is reloaded.
 $env:Path = @([Environment]::GetEnvironmentVariable("Path", "Machine"),
               [Environment]::GetEnvironmentVariable("Path", "User"), $env:Path) -join ";"
+
+# API keys must NOT be in Claude Code's environment: every shell command the agent runs would inherit
+# them. The harness's MCP server reads keys saved with setx from the user registry itself.
 $keys = "BRAVE_API_KEY", "HIBP_API_KEY", "PDL_API_KEY", "TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN",
         "ANTHROPIC_API_KEY", "SHEPARD_OSINT_MANIFEST_KEY"
-foreach ($k in $keys) {
-    if (-not (Get-Item "env:$k" -ErrorAction SilentlyContinue)) {
-        $v = [Environment]::GetEnvironmentVariable($k, "User")
-        if ($v) { Set-Item "env:$k" $v }
-    }
+$saved = $keys | Where-Object { [Environment]::GetEnvironmentVariable($_, "User") }
+$sessionOnly = $keys | Where-Object { (Get-Item "env:$_" -ErrorAction SilentlyContinue) -and ($saved -notcontains $_) }
+foreach ($k in $keys) { Remove-Item "env:$k" -ErrorAction SilentlyContinue }
+if ($sessionOnly) {
+    Write-Host "Not passed on (set only in this shell; save them with setx so the harness can read them): $($sessionOnly -join ', ')" -ForegroundColor Yellow
 }
-$loaded = $keys | Where-Object { Get-Item "env:$_" -ErrorAction SilentlyContinue }
+$loaded = $saved
 $tools = "node", "maigret", "holehe", "exiftool", "bbot" | Where-Object { Get-Command $_ -ErrorAction SilentlyContinue }
 Write-Host "Engagement:  $Db"
 Write-Host "Budget:      `$$Budget"
@@ -49,5 +53,5 @@ Write-Host "Type /investigate to start. Run 'python -m shepard_osint --db `"$Db`
 Set-Location (Split-Path $PSScriptRoot -Parent)
 $cmd = Get-Command claude -ErrorAction SilentlyContinue
 $exe = if ($cmd) { $cmd.Source } else { "$HOME\.local\bin\claude.exe" }
-if (-not (Test-Path $exe)) { throw "Claude Code CLI not found. Install it: irm https://claude.ai/install.ps1 | iex" }
+if (-not (Test-Path -LiteralPath $exe)) { throw "Claude Code CLI not found. Install it: irm https://claude.ai/install.ps1 | iex" }
 & $exe --permission-mode $PermissionMode

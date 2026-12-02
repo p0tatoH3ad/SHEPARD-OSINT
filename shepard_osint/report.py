@@ -24,7 +24,7 @@ _CTRL = re.compile("[\x00-\x1f\x7f-\x9f\u200b-\u200f\u2028\u2029\u202a-\u202e\u2
 
 def code(value) -> str:
     """Render untrusted text as a single-line inline code span (CommonMark-safe)."""
-    s = _CTRL.sub(" ", str(value)).strip()
+    s = _CTRL.sub(" ", str(value)).strip().replace("|", "\\|")  # a bare | would split a table cell
     fence = "`"
     while fence in s:
         fence += "`"

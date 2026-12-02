@@ -26,8 +26,10 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 import sys
 import threading
+from urllib.parse import unquote, urlsplit
 
 from .assess import add_query, fingerprint, grounded_anchor
 from .engine import Engine, entity_brief
@@ -37,7 +39,7 @@ from .models import RELATIONSHIPS, EntityType, Hit, canonicalize
 from .report import render
 from .resolve import explain
 from .risk import assess_risks
-from .textutil import decode_body, html_to_text, normalize_for_match
+from .textutil import decode_body, find_emails, find_phones, html_to_text, normalize_for_match
 
 log = logging.getLogger("shepard_osint")
 PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
@@ -251,6 +253,10 @@ class HarnessServer:
         anchor = grounded_anchor(query, self.store.anchors())
         if anchor is None:
             raise ToolError("query must contain one of the principal's seed or confirmed selectors verbatim")
+        foreign = self._foreign_terms(query)
+        if foreign:
+            raise ToolError("query names selectors that are not the principal's (" + ", ".join(foreign[:5]) +
+                            "): search only the principal's own selectors; third parties are not investigated")
         async with self.write_mu:
             eid, _ = add_query(self.engine, query, anchor, "agent", rationale)
             self.store.conn.commit()
@@ -281,6 +287,10 @@ class HarnessServer:
             ok, why = self.engine.gate(parent)
             if not ok:
                 raise ToolError(f"cannot follow links from {parent['etype']} {parent['value'][:80]}: {why}")
+            leak = self._url_leaks(url)
+            if leak:
+                raise ToolError(f"refusing a new URL that carries the principal's {leak} to its host; open URLs "
+                                "found by search or on fetched pages instead")
             async with self.write_mu:
                 dropped: list[str] = []
                 eid = self.engine.ingest("agent", parent, Hit(EntityType.URL, url, "AGENT_FOLLOWED", 0.8), dropped)
@@ -306,6 +316,54 @@ class HarnessServer:
             "links": page["links"][:150], "images": page["images"][:30],
             "selectors_extracted": self.engine.produced(ent["id"], "page", 40),
         }
+
+    def _foreign_terms(self, query: str) -> list[str]:
+        """Selectors in a search query that are not the principal's: other people's emails, phones and
+        handles, and anything already recorded as a third party or associate. Anchoring a query on the
+        principal must not become a way to search someone else."""
+        anchors = self.store.anchors()
+        own = {normalize_for_match(a["value"]) for a in anchors}
+        own_digits = {re.sub(r"\D", "", a["value"])[-10:] for a in anchors if a["etype"] == EntityType.PHONE.value}
+        bad = [e for e in find_emails(query, []) if normalize_for_match(e) not in own]
+        bad += [p for p in find_phones(query, []) if re.sub(r"\D", "", p)[-10:] not in own_digits]
+        bad += ["@" + h for h in re.findall(r"(?<![\w.])@([A-Za-z0-9_.]{2,30})", query)
+                if normalize_for_match(h) not in own]
+        q = normalize_for_match(query)
+        for r in self.store.conn.execute(
+                "SELECT etype, value FROM entity WHERE merged_into IS NULL AND "
+                "(is_third_party=1 OR associate_id IS NOT NULL) AND etype IN (?,?,?,?,?)",
+                [t.value for t in (EntityType.PERSON, EntityType.EMAIL, EntityType.PHONE,
+                                   EntityType.USERNAME, EntityType.ADDRESS)]):
+            v = normalize_for_match(r["value"])
+            if len(v) >= 4 and v not in own and re.search(r"(?<!\w)" + re.escape(v) + r"(?!\w)", q):
+                bad.append(r["value"])
+        return list(dict.fromkeys(bad))
+
+    def _url_leaks(self, url: str) -> str | None:
+        """Which of the principal's selectors a not-yet-seen URL would send to its host, if any. Stops a
+        planted instruction from turning read_page into an exfiltration channel. Usernames are allowed in
+        the path (profile URLs), never in the query string; emails, phones and addresses nowhere."""
+        try:
+            parts = urlsplit(url)
+        except ValueError:
+            return None
+        path = unquote(parts.path).lower()
+        rest = unquote(parts.query + " " + parts.fragment).lower()
+        rest_digits = re.sub(r"\D", "", rest)
+        path_digits = re.sub(r"\D", "", path)
+        for a in self.store.anchors():
+            v, t = a["value"].lower(), a["etype"]
+            if t == EntityType.PHONE.value:
+                d = re.sub(r"\D", "", v)[-10:]
+                if len(d) >= 7 and (d in rest_digits or d in path_digits):
+                    return "phone number"
+            elif t in (EntityType.EMAIL.value, EntityType.ADDRESS.value):
+                if len(v) >= 4 and (v in rest or v in path):
+                    return t.lower()
+            elif t in (EntityType.USERNAME.value, EntityType.PERSON.value):
+                if len(v) >= 4 and (v in rest or v.replace(" ", "+") in rest):
+                    return t.lower()
+        return None
 
     def _url_entity(self, url: str):
         for t in (EntityType.URL, EntityType.ACCOUNT):
@@ -428,7 +486,8 @@ class HarnessServer:
                 "note": "labels are human ground truth; suggest them in your summary, do not assume them"}
 
     async def t_report(self) -> dict:
-        path = self.store.path.with_name(self.store.path.stem + "-report.md")
+        from .seal import report_path
+        path = report_path(self.store.path)
         path.write_text(render(self.store), encoding="utf-8")
         from .fsutil import restrict_file
         restrict_file(path)

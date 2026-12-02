@@ -27,8 +27,8 @@ from ..risk import assess_risks
 from ..sources import CATEGORIES, entity_category, observation_category
 
 STATIC = Path(__file__).parent / "static"
-CDN = "https://cdnjs.cloudflare.com"
-CSP = (f"default-src 'none'; script-src 'self' {CDN}; style-src 'self'; connect-src 'self'; "
+# Everything is served from here (cytoscape 3.28.1 is bundled, MIT): no third-party script can run.
+CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
        "img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 
 
@@ -211,7 +211,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get("Host", "") not in self.server.allowed_hosts:
             return False
         given = (q.get("t") or [""])[0] or self.headers.get("X-Token", "")
-        return hmac.compare_digest(given, self.server.token)
+        return hmac.compare_digest(given.encode("utf-8", "replace"), self.server.token.encode())
 
     def do_GET(self):
         parts = urlsplit(self.path)
@@ -219,7 +219,7 @@ class Handler(BaseHTTPRequestHandler):
         path = parts.path
         if self.headers.get("Host", "") not in self.server.allowed_hosts:
             return self._send(421, b"wrong host", "text/plain")
-        if path in ("/", "/index.html", "/app.js", "/app.css"):
+        if path in ("/", "/index.html", "/app.js", "/app.css", "/cytoscape.min.js"):
             f = STATIC / ("index.html" if path in ("/", "/index.html") else path[1:])
             ctype = mimetypes.guess_type(f.name)[0] or "application/octet-stream"
             return self._send(200, f.read_bytes(), f"{ctype}; charset=utf-8")

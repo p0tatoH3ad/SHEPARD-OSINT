@@ -162,8 +162,8 @@ A read-only local web page that updates in real time while the CLI or an agent s
   activity, the analyst review queue and coverage.
 
 It binds to `127.0.0.1` only, requires a per-session token in the URL, checks the `Host` header, opens the
-database read-only and sends a strict Content-Security-Policy. The graph library loads from cdnjs; if that is
-blocked the panels still work.
+database read-only and sends a strict Content-Security-Policy (`script-src 'self'`; the graph library,
+cytoscape.js, is bundled).
 
 ## CLI reference
 `python -m shepard_osint --db <engagement.db> [-v] <command>`
@@ -243,7 +243,9 @@ contain a known selector → rescore → repeat.
 | `BRAVE_COST_USD`, `PDL_COST_USD`, `TWILIO_COST_USD` | Per-call cost used for budgeting |
 | API keys | `HIBP_API_KEY`, `PDL_API_KEY`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `BRAVE_API_KEY`, `ANTHROPIC_API_KEY` |
 
-Keys are read from the environment only and are stripped from every subprocess the harness starts.
+Keys are read from the environment only and are stripped from every subprocess the harness starts. On
+Windows the MCP server also reads keys saved with `setx` directly from the user registry, and the launcher
+removes them from Claude Code's environment, so commands the agent runs never inherit them.
 
 ## Safeguards
 - **Consent gate.** Collection stops if the consent document is missing or changed, the engagement is closed,

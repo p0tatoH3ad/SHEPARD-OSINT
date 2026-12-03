@@ -52,8 +52,10 @@ Weak evidence: a common name or handle alone; a broker record alone; a similar-b
 Use `assess` (role resolver) with concrete reasoning when you have a view; leave the score alone when not.
 
 Faces (only when the engagement has biometric consent; `status` and `face_match` say if it is off): a
-`strong_for` resolver verdict makes that finding's photos a reference for the principal's face, and the harness
-then compares every collected photo against it and boosts the matches automatically. So give `strong_for` only
-when you are sure, and fetch profile photos (`run_source` with `image`) for accounts you are weighing. Call
+`strong_for` resolver verdict on an *account* makes its profile photo a reference for the principal's face (at
+most 3 such accounts, and never one whose score was itself raised by a face match); the harness then compares
+every collected photo against the references and boosts matching photos and the accounts that use them. So give
+`strong_for` only when you are sure on non-face evidence, and fetch profile photos (`run_source` with `image`)
+for accounts you are weighing. Call
 `face_match` after fetching new photos. A face match is strong evidence but not proof (a family photo, a
 reposted picture); a non-match proves nothing. Never try to identify anyone else from a face.

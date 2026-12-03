@@ -6,6 +6,7 @@ import sqlite3
 import unittest
 from pathlib import Path
 from unittest import mock
+import unittest.mock
 
 from shepard_osint import faces
 from shepard_osint.db import Store
@@ -116,7 +117,7 @@ class Faces(Base):
 
     def test_crafted_photo_values_cannot_reach_files(self):
         faces.grant_consent(self.store, self.bio)
-        for bad in ("photo:sha256:..\..\consent.pdf", "photo:sha256:" + "a" * 64):
+        for bad in (r"photo:sha256:..\..\consent.pdf", "photo:sha256:" + "a" * 64):
             eid, _ = self.store.upsert_entity("Image", bad, 0.9, 1)
             self.store.set_label(eid, "confirmed")
             row = self.store.entity(eid)
@@ -124,10 +125,84 @@ class Faces(Base):
         traversal = {"value": "photo:sha256:../../consent.pdf", "id": "x"}
         self.assertIsNone(faces._image_evidence(self.store, traversal))
 
+    def strong_for(self, account, conf=0.95):
+        e = self.ent(account)
+        self.store.add_assessment(e["id"], "resolver", "agent", "agent", {"verdict": "strong_for", "reason": "x"}, 0.0)
+        self.store.conn.execute("UPDATE entity SET confidence=? WHERE id=?", (conf, e["id"]))
+        self.store.conn.commit()
+        return e
+
+    def test_review_matched_photo_never_becomes_a_reference(self):
+        faces.grant_consent(self.store, self.bio)
+        self.store.set_label(self.ent("https://social.example/janep")["id"], "confirmed")
+        faces.face_pass(self.store, self.ev, run=self.fake_worker({"b": 0.9}))
+        self.engine.resolver.rescore_all()
+        # the agent now calls the face-boosted account strong_for: it must not become a reference
+        self.strong_for("https://forum.example/janep", conf=0.99)
+        self.assertEqual({r["value"] for r in faces.references(self.store)}, {IMG["a"]})
+
+    def test_review_agent_references_are_account_profile_photos_only_and_capped(self):
+        faces.grant_consent(self.store, self.bio)
+        img = self.ent(IMG["c"])  # an image entity assessed strong_for directly: not a reference
+        self.store.add_assessment(img["id"], "resolver", "agent", "agent", {"verdict": "strong_for"}, 0.0)
+        self.store.conn.execute("UPDATE entity SET confidence=0.99 WHERE id=?", (img["id"],))
+        self.assertEqual(faces.references(self.store), [])
+        for acct in ("https://social.example/janep", "https://forum.example/janep", "https://other.example/janep"):
+            self.strong_for(acct)
+        with unittest.mock.patch.object(faces, "MAX_AGENT_REFS", 2):
+            self.assertEqual(len(faces.references(self.store)), 2)
+
+    def test_review_stale_results_are_cleared_and_stop_counting(self):
+        faces.grant_consent(self.store, self.bio)
+        social = self.ent("https://social.example/janep")
+        self.store.set_label(social["id"], "confirmed")
+        before = self.ent("https://forum.example/janep")["confidence"]
+        faces.face_pass(self.store, self.ev, run=self.fake_worker({"b": 0.9}))
+        self.engine.resolver.rescore_all()
+        boosted = self.ent("https://forum.example/janep")["confidence"]
+        self.assertGreater(boosted, before)
+        # biometric consent document edited: results stop counting at the next rescore, before any pass
+        self.bio.write_bytes(b"tampered")
+        self.engine.resolver.rescore_all()
+        self.assertAlmostEqual(self.ent("https://forum.example/janep")["confidence"], before, places=3)
+        self.bio.write_bytes(b"signed biometric consent")
+        self.engine.resolver.rescore_all()
+        self.assertAlmostEqual(self.ent("https://forum.example/janep")["confidence"], boosted, places=3)
+        # the only reference is rejected: the next pass deletes the results it produced
+        self.store.set_label(social["id"], "rejected")
+        res = faces.face_pass(self.store, self.ev, run=self.fake_worker({}))
+        self.assertEqual(res["cleared"], 2)
+        self.assertEqual(self.store.conn.execute("SELECT COUNT(*) FROM face_match").fetchone()[0], 0)
+
+    def test_review_consent_rules(self):
+        with self.assertRaises(ValueError):
+            faces.grant_consent(self.store, self.consent)  # must be its own document
+        faces.grant_consent(self.store, self.bio)
+        self.store.set_label(self.ent("https://social.example/janep")["id"], "confirmed")
+        faces.face_pass(self.store, self.ev, run=self.fake_worker({"b": 0.9}))
+        faces.grant_consent(self.store, self.bio)  # a re-grant starts from no results
+        self.assertEqual(self.store.conn.execute("SELECT COUNT(*) FROM face_match").fetchone()[0], 0)
+        plan = faces.plan_pass(self.store, self.ev)
+        faces.revoke_consent(self.store)  # revoked while the worker "runs"
+        out = self.fake_worker({"b": 0.9})(plan["request"])
+        self.assertIn("skipped", faces.record_pass(self.store, plan, out))
+        self.assertEqual(self.store.conn.execute("SELECT COUNT(*) FROM face_match").fetchone()[0], 0)
+
+    def test_review_learning_cannot_flip_the_face_weight(self):
+        from shepard_osint.config import bound_weights
+        self.assertEqual(bound_weights({"face_match": -4.0})["face_match"], 0.0)
+        self.assertEqual(bound_weights({"face_match": 9.0})["face_match"], 3.0)
+
+    def test_review_group_photo_counts_as_probable_and_pages_get_nothing(self):
+        self.assertEqual(faces.feature((0.9, 3)), 0.5)
+        faces.grant_consent(self.store, self.bio)
+        self.assertIsNone(faces.similarity_for(self.store, self.store.resolve_ref("Username:janep")))
+
     def test_feature_thresholds(self):
         self.assertEqual(faces.feature(None), 0.0)
         self.assertEqual(faces.feature(0.30), 0.0)
-        self.assertEqual(faces.feature(0.45), 0.5)
+        self.assertEqual(faces.feature(0.44), 0.0)
+        self.assertEqual(faces.feature(0.50), 0.5)
         self.assertEqual(faces.feature(0.80), 1.0)
 
 

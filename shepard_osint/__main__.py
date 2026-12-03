@@ -395,7 +395,7 @@ def _dispatch(args, store: Store) -> int:
     elif args.cmd == "faces":
         from . import faces
         res = faces.face_pass(store, EvidenceStore(evidence_dir_for(args.db)))
-        if res.get("compared"):
+        if res.get("compared") or res.get("cleared"):
             _rescore(store)
         print(json.dumps(res, indent=2))
     elif args.cmd == "entities":

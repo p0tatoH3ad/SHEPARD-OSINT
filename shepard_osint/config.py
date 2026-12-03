@@ -58,11 +58,22 @@ def write_json(path: Path, data) -> None:
         raise
 
 
+# Weights whose sign is part of a safety guarantee: learning may tune them only inside these bounds.
+WEIGHT_BOUNDS = {"face_match": (0.0, 3.0)}  # a face non-match never lowers a score; a match is capped
+
+
+def bound_weights(w: dict[str, float]) -> dict[str, float]:
+    for k, (lo, hi) in WEIGHT_BOUNDS.items():
+        if k in w:
+            w[k] = min(max(w[k], lo), hi)
+    return w
+
+
 def load_weights() -> dict[str, float]:
     saved = _read(home() / "weights.json", {})
     w = dict(DEFAULT_WEIGHTS)
     w.update({k: float(v) for k, v in (saved.get("weights") or {}).items() if k in DEFAULT_WEIGHTS})
-    return w
+    return bound_weights(w)
 
 
 def load_site_trust() -> dict[str, dict]:

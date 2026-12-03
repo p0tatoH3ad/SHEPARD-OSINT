@@ -159,10 +159,10 @@ def collect(store: Store) -> dict:
         if e["etype"] == "Phone":
             details += _carrier(store, e["id"])
         from . import faces
-        sim = faces.similarity_for(store, e)
-        if sim is not None and sim >= faces.MATCH:
-            details.append(f"Face {'matches' if sim >= faces.STRONG else 'probably matches'} the principal's "
-                           f"reference photo (similarity {round(sim * 100)}%)")
+        fm = faces.similarity_for(store, e)
+        if fm is not None and fm[0] >= faces.MATCH:
+            details.append(f"Face {'matches' if faces.feature(fm) == 1.0 else 'probably matches'} the principal's "
+                           f"reference photo (face score {fm[0]:.2f}; match at {faces.STRONG:.2f})")
         snippet = _clean(raw.get("snippet") or raw.get("quote"), 260)
         if snippet:
             details.append(f"“{snippet}”")

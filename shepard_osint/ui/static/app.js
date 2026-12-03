@@ -525,8 +525,8 @@ async function renderDetail(body) {
     assessments(d.assessments),
     d.face ? el("h3", { text: "Face match" }) : null,
     d.face ? el("p", { class: d.face.match ? "small ok-text" : "small", text: d.face.match
-      ? `A face in its photo ${d.face.strong ? "matches" : "probably matches"} the principal's reference photo (similarity ${pct(d.face.similarity)}).`
-      : `Faces were compared with the principal's reference photo: no match (best similarity ${pct(d.face.similarity)}). A non-match does not lower the score.` }) : null,
+      ? `A face in its photo ${d.face.strong ? "matches" : "probably matches"} the principal's reference photo (face score ${d.face.similarity.toFixed(2)}; match at ${d.face.threshold.toFixed(2)}${d.face.faces > 1 ? `; photo shows ${d.face.faces} faces` : ""}).`
+      : `Compared with the principal's reference photo: no match (face score ${d.face.similarity.toFixed(2)}). A non-match does not lower the score.` }) : null,
     d.tasks.length ? el("h3", { text: "Sources run on it" }) : null,
     d.tasks.length ? el("p", { class: "small", text: d.tasks.map((t) => `${t.source}: ${t.status}`).join(" · ") }) : null,
     el("p", { class: "small", text: `ref ${d.id.slice(0, 8)}` }),

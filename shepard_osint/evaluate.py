@@ -24,7 +24,7 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .config import DEFAULT_WEIGHTS, append_history, home, load_site_trust, load_weights, write_json
+from .config import DEFAULT_WEIGHTS, append_history, bound_weights, home, load_site_trust, load_weights, write_json
 from .db import INCOMPLETE_STATUSES, Store
 from .resolve import sigmoid
 
@@ -102,6 +102,7 @@ def fit(rows, init: dict[str, float], l2: float = 1.0, iters: int = 1500, lr: fl
                     grad[k] += err * v
         for k in keys:
             w[k] -= lr * (grad[k] / n + l2 / n * (w[k] - init.get(k, 0.0)))
+        bound_weights(w)
     return {k: round(v, 4) for k, v in w.items()}
 
 

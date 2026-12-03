@@ -59,7 +59,7 @@ def main() -> int:
     os.environ.setdefault("OPENCV_IO_MAX_IMAGE_PIXELS", str(40_000_000))  # refuse decompression bombs
     import cv2
 
-    req = json.loads(sys.stdin.read(1_000_000))
+    req = json.loads(sys.stdin.read(20_000_000))
     detector = cv2.FaceDetectorYN.create(str(req["detector"]), "", (320, 320), DETECT_SCORE, 0.3, 50)
     recognizer = cv2.FaceRecognizerSF.create(str(req["recognizer"]), "")
 
@@ -67,29 +67,35 @@ def main() -> int:
         return recognizer.feature(recognizer.alignCrop(img, face))
 
     refs_out, ref_feats = [], []
-    for path in req.get("refs", [])[:50]:
-        img = _load(path)
-        faces = _faces(detector, img) if img is not None else []
-        used = len(faces) == 1  # a group photo cannot say which face is the principal's
-        if used:
-            ref_feats.append(template(img, faces[0]))
-        refs_out.append({"faces": len(faces), "used": used})
+    for path in req.get("refs", [])[:10]:
+        try:  # one odd image must not stop the rest
+            img = _load(path)
+            faces = _faces(detector, img) if img is not None else []
+            used = len(faces) == 1  # a group photo cannot say which face is the principal's
+            if used:
+                ref_feats.append(template(img, faces[0]))
+            refs_out.append({"faces": len(faces), "used": used})
+        except cv2.error:
+            refs_out.append({"faces": 0, "used": False, "error": "unprocessable"})
 
     cands_out = []
-    for path in req.get("candidates", [])[:2000]:
+    for path in req.get("candidates", [])[:500]:
         img = _load(path)
         if img is None:
             cands_out.append({"faces": 0, "best": None, "ref": None, "error": "unreadable"})
             continue
-        faces = _faces(detector, img)
-        best, ref = None, None
-        for face in faces if ref_feats else []:
-            feat = template(img, face)
-            for i, rf in enumerate(ref_feats):
-                s = float(recognizer.match(feat, rf, cv2.FaceRecognizerSF_FR_COSINE))
-                if best is None or s > best:
-                    best, ref = s, i
-        cands_out.append({"faces": len(faces), "best": None if best is None else round(best, 4), "ref": ref})
+        try:  # one odd image must not stop the rest
+            faces = _faces(detector, img)
+            best, ref = None, None
+            for face in faces if ref_feats else []:
+                feat = template(img, face)
+                for i, rf in enumerate(ref_feats):
+                    s = float(recognizer.match(feat, rf, cv2.FaceRecognizerSF_FR_COSINE))
+                    if best is None or s > best:
+                        best, ref = s, i
+            cands_out.append({"faces": len(faces), "best": None if best is None else round(best, 4), "ref": ref})
+        except cv2.error:
+            cands_out.append({"faces": 0, "best": None, "ref": None, "error": "unprocessable"})
     ref_index = [i for i, r in enumerate(refs_out) if r["used"]]  # map template index -> request index
     for c in cands_out:
         if c["ref"] is not None:

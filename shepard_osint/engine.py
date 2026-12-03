@@ -351,13 +351,15 @@ class Engine:
         try:
             plan = faces.plan_pass(self.store, self.evidence)
             if "request" not in plan:
+                if plan.get("cleared"):
+                    self.resolver.rescore_all()
                 return plan
             out = await asyncio.to_thread(faces._run_worker, plan["request"])
             stats = faces.record_pass(self.store, plan, out)
         except Exception as e:  # an enrichment: never abort a run over it
             log.warning("face matching failed: %s", e)
             return {"error": str(e)}
-        if stats.get("compared"):
+        if stats.get("compared") or stats.get("cleared"):
             self.resolver.rescore_all()
             self.reconcile()
         return stats

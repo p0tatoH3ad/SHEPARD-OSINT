@@ -130,7 +130,8 @@ TOOLS = [
      "inputSchema": _s({"limit": {"type": "integer"}}, [])},
     {"name": "face_match",
      "description": "Cross-reference every collected photo against the principal's reference faces (their own "
-                    "photo, analyst-confirmed findings, and findings assessed strong_for) and boost the "
+                    "photo, analyst-confirmed findings, and the profile photos of up to 3 accounts assessed "
+                    "strong_for) and boost the "
                     "confidence of matching images and the accounts that use them. Runs automatically after a "
                     "strong_for assessment and after each sweep; call it after fetching new images. Needs the "
                     "engagement's biometric consent.",

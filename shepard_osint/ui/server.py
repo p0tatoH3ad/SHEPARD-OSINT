@@ -135,10 +135,12 @@ def entity_detail(store: Store, eid: str) -> dict:
 
 def _face(store: Store, e) -> dict | None:
     from .. import faces
-    sim = faces.similarity_for(store, e)
-    if sim is None:
+    m = faces.similarity_for(store, e)
+    if m is None:
         return None
-    return {"similarity": round(sim, 3), "match": sim >= faces.MATCH, "strong": sim >= faces.STRONG}
+    sim, n = m
+    return {"similarity": round(sim, 3), "faces": n, "match": sim >= faces.MATCH,
+            "strong": faces.feature(m) == 1.0, "threshold": faces.STRONG}
 
 
 def overview(store: Store) -> dict:
@@ -360,6 +362,24 @@ def _rescore(store: Store) -> None:
     Resolver(store, load_weights()).rescore_all()
 
 
+def _background_face_pass(db: Path) -> None:
+    """Face matching after a label, off the request thread, on its own connection. The UI's live
+    updates show the rescored items when it commits."""
+    import logging
+    from .. import faces
+    from ..engine import evidence_dir_for
+    from ..evidence import EvidenceStore
+    store = Store(db)
+    try:
+        res = faces.face_pass(store, EvidenceStore(evidence_dir_for(db)))
+        if res.get("compared") or res.get("cleared"):
+            _rescore(store)
+    except Exception as e:
+        logging.getLogger("shepard_osint").warning("face matching after a label failed: %s", e)
+    finally:
+        store.close()
+
+
 def apply_label(db: Path, body: dict) -> dict:
     """Record an analyst verdict from the UI and rescore. A running agent session keeps working: the
     label is a small committed write, and the harness reads labels whenever it scores or pivots."""
@@ -376,16 +396,10 @@ def apply_label(db: Path, body: dict) -> dict:
             raise ValueError("seeds are the principal's by definition and cannot be flagged")
         store.set_label(ent["id"], verdict, note or None, "ui")
         _rescore(store)
-        if verdict == "confirmed":  # its photos may now be a reference face for the principal
-            from ..evidence import EvidenceStore
-            from ..engine import evidence_dir_for
+        if verdict in ("confirmed", "rejected", "namesake"):  # references may have changed
             from .. import faces
             if faces.available(store)[0]:
-                try:
-                    if faces.face_pass(store, EvidenceStore(evidence_dir_for(db))).get("compared"):
-                        _rescore(store)
-                except Exception:  # an enrichment: the label itself is already saved
-                    pass
+                threading.Thread(target=_background_face_pass, args=(Path(db),), daemon=True).start()
         row = store.entity(ent["id"])
         return {"id": ent["id"], "verdict": verdict, "confidence": round(row["confidence"], 3),
                 "training": training(store)}

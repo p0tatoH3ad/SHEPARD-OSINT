@@ -262,25 +262,37 @@ python -m shepard_osint --db D:\engagements\jdoe.db seed --photo D:\consent\jdoe
 python -m shepard_osint --db D:\engagements\jdoe.db faces       # or let runs / the agent do it
 ```
 
-**Reference faces** (the principal's): a photo they provided (`seed --photo`), photos of analyst-confirmed
-findings, and photos of findings an agent assessed `strong_for` (and the skeptic did not doubt). A reference must
-show exactly one face. Matches never become references, so one mistake cannot snowball.
+**Reference faces** (the principal's, at most 10): a photo they provided (`seed --photo`), images the analyst
+confirmed, the profile photos of accounts the analyst confirmed, and the profile photos of at most 3 accounts an
+agent assessed `strong_for` (and the skeptic did not doubt) whose confidence is at least 0.8 *without* any face
+boost. A reference must show exactly one face. A photo that was matched never becomes a reference, and page
+images never do, so a mistake or a planted page cannot snowball or make a stranger "the principal".
+**What gets boosted:** the matching image and any account using it as its profile photo. Nothing else: a news page
+that shows the principal's photo is not theirs. A match in a photo with several faces counts only as probable.
 **When it runs:** after each round of `run`, after an agent's `strong_for` assessment, on the MCP `face_match`
-tool, after a Confirm in the UI, and with `faces`.
-**Thresholds:** cosine similarity >= 0.55 is a match, 0.40-0.55 a probable match (OpenCV's published SFace
-cut-off is 0.363). On public-domain test portraits, two different photos of the same person scored 0.88 and a
-different person 0.13. A non-match never lowers a score.
+tool, in the background after a Confirm/False positive in the UI, and with `faces`. Each pass also deletes results
+that no longer apply (references changed; image now rejected or third-party).
+**Thresholds:** SFace cosine score >= 0.60 is a match (+3.0), 0.45-0.60 probable (+1.5). OpenCV's published
+same-person cut-off is 0.363; ours is stricter because each photo is compared with up to 10 references. On
+public-domain test portraits, two photos of the same person scored 0.88 and a different person 0.13. A non-match
+never lowers a score, and `tune` can only learn a face weight between 0 and 3.
 
 **Safeguards.** Faces are biometric data; laws such as Illinois BIPA, Texas CUBI and the GDPR require explicit
-written consent. So: a separate biometric consent document, hash-checked on every pass like the main one;
-`biometrics --revoke` turns it off and deletes every face result. Only images already collected for the
-engagement are compared (no face search on the web, nothing sent to any service); third parties' photos are never
-compared; face templates exist only in the worker's memory and are never stored; only a similarity score per
-photo is kept, and it is sealed and purged with the engagement.
+written consent. So: a separate signed biometric consent document (refused if it is the engagement consent; the
+engagement must be open), hash-checked on every pass and every rescore, so results stop counting the moment it is
+missing or changed. `biometrics --revoke` turns it off, deletes every face result and compacts the database; a new
+consent starts from no results. Only images already collected for the engagement are compared (no face search on
+the web, nothing sent to any service); third parties' photos are never compared; face templates exist only in the
+worker's memory and are never stored; only a score per photo is kept, sealed and purged with the engagement.
+The harness cannot judge whether a document meets a law's requirements (purpose, retention schedule, written
+release): that is the operator's responsibility. Third-party faces that appear in a candidate photo are processed
+transiently, in memory, to find the principal's; nothing about them is kept.
 
 **How:** OpenCV Zoo's YuNet detector (MIT) and SFace recognizer (Apache-2.0), pinned to a commit and verified by
-SHA-256, run in a separate process (`face_worker.py`) under a Python that has OpenCV (found automatically, or set
-`SHEPARD_OSINT_FACE_PYTHON`).
+SHA-256, run in a separate process (`face_worker.py`) under a Python with OpenCV >= 4.8.1 (the release that fixed
+the libwebp image exploit; found automatically, or set `SHEPARD_OSINT_FACE_PYTHON`). The worker decodes untrusted
+images, so it gets no secrets or proxy settings, has pixel, size and time limits, handles each image separately,
+and works in batches; it is not otherwise sandboxed, so keep OpenCV updated.
 
 ## Collectors
 | Name | Consumes → produces | Needs |

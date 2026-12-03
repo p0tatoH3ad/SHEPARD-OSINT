@@ -1,4 +1,7 @@
-"""CLI: python -m shepard_osint --db engagement.db <command> ...
+"""CLI: shepard [--db ENGAGEMENT] <command> ...   (or: python -m shepard_osint ...)
+
+ENGAGEMENT is a name (`jdoe`, in the engagements folder) or a path to the engagement's .db file.
+New here? `shepard doctor`, then `shepard demo`, then `shepard new`.
 
 Exit codes: 0 ok · 1 error · 3 run finished but coverage is incomplete (see report).
 """
@@ -29,7 +32,9 @@ SEED_FLAGS = {
     "domain": EntityType.DOMAIN, "name": EntityType.PERSON, "address": EntityType.ADDRESS,
 }
 EXIT_INCOMPLETE = 3
-NO_DB = {"tune", "health", "face-setup"}  # commands that work across engagements
+NO_DB = {"tune", "health", "face-setup", "doctor", "demo", "setup", "keys", "new", "start", "unlock"}
+# Commands an AI agent's shell may run (tripwire behind the deny rules; see paths.in_agent_shell).
+AGENT_OK = {"mcp", "doctor", "status", "entities", "review", "queue", "report", "verify", "associates"}
 WRITERS = {"seed", "label", "merge", "close", "seal", "associate", "biometrics", "faces"}  # not during a run
 
 
@@ -70,7 +75,7 @@ def engine_config(args) -> EngineConfig:
     return EngineConfig(
         max_depth=getattr(args, "max_depth", 3), threshold=getattr(args, "threshold", 0.7),
         strong_threshold=getattr(args, "strong_threshold", 0.9),
-        budget_usd=getattr(args, "budget", 5.0), workers=getattr(args, "workers", 4),
+        budget_usd=getattr(args, "budget", 10.0), workers=getattr(args, "workers", 4),
         max_tasks=getattr(args, "max_tasks", 1000), retry_failed=getattr(args, "retry_failed", False),
         rounds=getattr(args, "rounds", 3) if getattr(args, "llm", False) else 1,
         assess_max=getattr(args, "assess_max", 25),
@@ -78,6 +83,8 @@ def engine_config(args) -> EngineConfig:
 
 
 def build_engine(store: Store, db: Path, args) -> Engine:
+    from .config import load_user_keys
+    load_user_keys()
     cfg = engine_config(args)
     llm = make_llm(args)
     loaded, skipped = load_collectors(getattr(args, "collectors", None), llm is not None)
@@ -105,7 +112,8 @@ def _run_args(r):
     r.add_argument("--threshold", type=float, default=0.7, help="attribution threshold for pivots and reporting")
     r.add_argument("--strong-threshold", type=float, default=0.9,
                    help="weak selectors at or above this need no second source")
-    r.add_argument("--budget", type=float, default=5.0, help="engagement spend cap in USD (all runs)")
+    r.add_argument("--budget", type=float, default=10.0,
+                   help="cap in USD on paid data sources and harness LLM calls (default 10)")
     r.add_argument("--workers", type=int, default=4)
     r.add_argument("--max-tasks", type=int, default=1000, help="task limit for this run")
     r.add_argument("--retry-failed", action="store_true", help="requeue error/partial/budget-skipped tasks")
@@ -116,10 +124,30 @@ def _run_args(r):
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="shepard_osint")
-    p.add_argument("--db", type=Path, help="engagement database (one file per engagement)")
+    p = argparse.ArgumentParser(prog="shepard", description="SHEPARD-OSINT: consented digital exposure assessments. "
+                                "New here? Run `shepard doctor`, then `shepard demo`, then `shepard new`.")
+    p.add_argument("--db", help="engagement name (e.g. jdoe) or path to its .db file")
     p.add_argument("-v", "--verbose", action="count", default=0, help="-v info, -vv debug")
     sub = p.add_subparsers(dest="cmd", required=True)
+
+    d = sub.add_parser("doctor", help="check what is installed and configured, with fix commands")
+    d.add_argument("--json", action="store_true")
+    dm = sub.add_parser("demo", help="explore the UI and client PDF on a fictional engagement (offline)")
+    dm.add_argument("--no-ui", action="store_true", help="build the demo and its PDF without opening the UI")
+    st = sub.add_parser("setup", help="install optional tools (asks before each): maigret holehe faces exiftool")
+    st.add_argument("components", nargs="*")
+    st.add_argument("--yes", action="store_true", help="pre-approve the components named on the command line")
+    k = sub.add_parser("keys", help="API keys in the OS credential store: list | set NAME | rm NAME | migrate")
+    k.add_argument("action", choices=["list", "set", "rm", "migrate"])
+    k.add_argument("name", nargs="?")
+    sub.add_parser("new", help="guided: create an engagement (consent to sign, seeds, optional keys and faces)")
+    sa = sub.add_parser("start", help="open the live UI and Claude Code for an engagement, ready for /investigate")
+    sa.add_argument("engagement", help="engagement name or path")
+    sa.add_argument("--budget", type=float, default=10.0, help="USD cap on paid data sources (default 10)")
+    sa.add_argument("--permission-mode", default="manual", choices=["manual", "acceptEdits", "plan", "auto"])
+    sa.add_argument("--no-ui", action="store_true")
+    un = sub.add_parser("unlock", help="remove an engagement lock left by a session that crashed")
+    un.add_argument("engagement")
 
     i = sub.add_parser("init", help="create an engagement bound to a signed consent document")
     i.add_argument("--principal", required=True)
@@ -145,7 +173,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     mc = sub.add_parser("mcp", help="serve this engagement as MCP tools for an LLM investigator (stdio)")
     mc.add_argument("--collectors", help="comma-separated; default all available")
-    mc.add_argument("--budget", type=float, default=5.0, help="engagement spend cap in USD (all runs)")
+    mc.add_argument("--budget", type=float, default=10.0, help="cap in USD on paid data sources (default 10)")
     mc.add_argument("--max-depth", type=int, default=4)
     mc.add_argument("--agent-floor", type=float, default=0.3,
                     help="lowest confidence the agent may investigate from")
@@ -223,7 +251,13 @@ def main(argv=None) -> int:
             sys.stdout.reconfigure(encoding="utf-8")
         except (ValueError, OSError):
             pass
+    from .paths import in_agent_shell, resolve_engagement
     try:
+        if in_agent_shell() and args.cmd not in AGENT_OK:
+            raise RuntimeError(f"`{args.cmd}` is for the analyst's own terminal, not an AI agent's shell. "
+                               "Agents work through the harness's MCP tools.")
+        if args.db is not None:
+            args.db = resolve_engagement(args.db)
         if args.cmd in NO_DB:
             return _dispatch_global(args)
         if args.cmd == "bench":
@@ -288,6 +322,40 @@ def _dispatch_global(args) -> int:
     if args.cmd == "tune":
         rep = evaluate.tune(args.dbs, args.min_labels, dry_run=args.dry_run)
         print(json.dumps(rep, indent=2))
+        return 0
+    if args.cmd == "doctor":
+        from .doctor import run
+        return run(args.json)
+    if args.cmd == "demo":
+        from . import demo
+        print("Building a fictional demo engagement (offline)...")
+        db = demo.build()
+        out = demo.pdf(db)
+        print(f"Demo engagement: {db}\nDemo client report: {out or 'skipped (no Edge/Chrome found)'}")
+        if not args.no_ui:
+            from .ui.server import run_ui
+            run_ui(db, 8766, True)
+        return 0
+    if args.cmd == "setup":
+        from .installer import setup
+        return setup(args.components, args.yes)
+    if args.cmd == "keys":
+        from . import keycmd
+        if args.action in ("set", "rm") and not args.name:
+            raise ValueError(f"`shepard keys {args.action}` needs a key name, e.g. BRAVE_API_KEY")
+        {"list": lambda: keycmd.list_keys(), "set": lambda: keycmd.set_key(args.name),
+         "rm": lambda: keycmd.remove(args.name), "migrate": lambda: keycmd.migrate()}[args.action]()
+        return 0
+    if args.cmd == "new":
+        from .wizard import run
+        return run()
+    if args.cmd == "start":
+        from .start import start
+        return start(resolve_engagement(args.engagement), args.budget, args.permission_mode, not args.no_ui)
+    if args.cmd == "unlock":
+        from .paths import clear_stale_lock
+        db = resolve_engagement(args.engagement)
+        print(f"{'Removed the stale lock on' if clear_stale_lock(db) else 'No lock on'} {db}")
         return 0
     if args.cmd == "face-setup":
         from . import faces

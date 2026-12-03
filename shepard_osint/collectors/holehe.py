@@ -26,11 +26,13 @@ class Holehe(Collector):
     value = 1.1
 
     def available(self) -> tuple[bool, str]:
-        return shutil.which("holehe") is not None, "holehe not on PATH (pip install holehe)"
+        from ..tools import resolve
+        return resolve("holehe") is not None, "holehe not installed: `shepard setup holehe`"
 
     def command(self, email: str) -> list[str]:
         # No --only-used: it hides the rate-limited/error lines we need to report partial coverage.
-        return ["holehe", "--no-color", "--no-clear", "--", email]
+        from ..tools import resolve
+        return [resolve("holehe") or "holehe", "--no-color", "--no-clear", "--", email]
 
     async def run(self, etype: EntityType, value: str) -> Result:
         if not EMAIL_RE.match(value) or value.startswith("-"):

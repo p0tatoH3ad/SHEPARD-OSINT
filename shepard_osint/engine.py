@@ -498,10 +498,11 @@ class _lock:
         except FileExistsError:
             raise EngagementLocked(
                 f"{self.path} exists: another run is active, or a previous run crashed. "
-                "Delete the lock file if you are sure no run is in progress."
+                "If no session is running, `shepard unlock <engagement>` removes a stale lock safely."
             ) from None
+        from .paths import lock_text
         with os.fdopen(fd, "w") as f:
-            f.write(str(os.getpid()))
+            f.write(lock_text())  # pid + host, so `shepard unlock` can tell a crashed run from a live one
         return self
 
     def __exit__(self, *exc):

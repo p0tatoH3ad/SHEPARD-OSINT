@@ -97,17 +97,52 @@ API_KEYS = ("BRAVE_API_KEY", "HIBP_API_KEY", "PDL_API_KEY", "TWILIO_ACCOUNT_SID"
             "ANTHROPIC_API_KEY", "SHEPARD_OSINT_MANIFEST_KEY")
 
 
-def load_user_keys() -> list[str]:
-    """Windows: read API keys saved with `setx` straight from the user's registry environment.
+def key_source(name: str) -> str | None:
+    """Where a key would come from: 'environment', 'credential store', 'registry (setx)' or None."""
+    if os.environ.get(name):
+        return "environment"
+    from . import keystore
+    if keystore.get(name):
+        return "credential store"
+    if _registry_value(name):
+        return "registry (setx)"
+    return None
 
-    The MCP server does this itself so the launcher need not put keys in Claude Code's environment,
-    where every shell command the agent runs would inherit them. Keys already set win. Set
+
+def _registry_value(name: str) -> str | None:
+    if os.name != "nt" or os.environ.get("SHEPARD_OSINT_NO_REGISTRY"):
+        return None
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as k:
+            value, _ = winreg.QueryValueEx(k, name)
+            return value if isinstance(value, str) and value else None
+    except OSError:
+        return None
+
+
+def load_user_keys() -> list[str]:
+    """Load API keys for a process that runs collectors: the credential store (`shepard keys set`) first,
+    then keys saved with `setx` in the Windows user registry (legacy). Keys already in the environment win.
+
+    Only collector processes call this (the MCP server, run, monitor, bench, health), so keys never enter
+    Claude Code's own environment, where every shell command the agent runs would inherit them. Set
     SHEPARD_OSINT_NO_REGISTRY=1 to disable (the test suite does).
     """
-    if os.name != "nt" or os.environ.get("SHEPARD_OSINT_NO_REGISTRY"):
+    if os.environ.get("SHEPARD_OSINT_NO_REGISTRY"):
         return []
-    import winreg
+    from . import keystore
     loaded = []
+    for name in API_KEYS:
+        if os.environ.get(name):
+            continue
+        value = keystore.get(name)
+        if value:
+            os.environ[name] = value
+            loaded.append(name)
+    if os.name != "nt":
+        return loaded
+    import winreg
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as k:
             for name in API_KEYS:

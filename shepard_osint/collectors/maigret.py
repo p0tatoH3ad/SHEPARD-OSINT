@@ -46,11 +46,12 @@ class Maigret(Collector):
     request_timeout = 20
 
     def available(self) -> tuple[bool, str]:
-        return (shutil.which("maigret") is not None, "maigret not on PATH (pip install maigret)")
+        from ..tools import resolve
+        return (resolve("maigret") is not None, "maigret not installed: `shepard setup maigret`")
 
     def command(self, username: str, outdir: str) -> list[str]:
         return [
-            "maigret", "--json", "simple", "--folderoutput", outdir,
+            _tool("maigret"), "--json", "simple", "--folderoutput", outdir,
             "--no-recursion", "--no-progressbar", "--no-color",
             "--top-sites", str(self.top_sites), "--timeout", str(self.request_timeout),
             "--", username,
@@ -153,3 +154,8 @@ def claimed_sites(data: dict) -> set[str]:
     """Sites reporting the username as Claimed (used by `health` on random usernames)."""
     return {site for site, info in data.items() if isinstance(info, dict)
             and isinstance(info.get("status"), dict) and info["status"].get("status") == "Claimed"}
+
+
+def _tool(name: str) -> str:
+    from ..tools import resolve
+    return resolve(name) or name

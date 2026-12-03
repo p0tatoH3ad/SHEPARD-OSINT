@@ -1,0 +1,49 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "shepard-osint"
+dynamic = ["version"]
+description = "LLM-driven OSINT harness for consented digital exposure assessments"
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [{ name = "SHEPARD-OSINT contributors" }]
+keywords = ["osint", "exposure-assessment", "privacy", "mcp", "claude-code"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
+    "Topic :: Security",
+]
+# The core is standard library only. Heavy tools (maigret, holehe, OpenCV) are NOT dependencies: `shepard setup`
+# installs each into its own hash-locked private environment, asking first.
+dependencies = []
+
+[project.optional-dependencies]
+seal = ["cryptography>=42"]        # AES-256-GCM sealing (Windows can use DPAPI without it)
+images = ["Pillow>=10.3"]          # perceptual hashes for avatar matching
+llm = ["anthropic>=0.40"]          # `run --llm` (harness-side LLM passes, billed to an API key)
+keyring = ["keyring>=25"]          # credential store on macOS/Linux (Windows uses Credential Manager natively)
+
+[project.scripts]
+shepard = "shepard_osint.__main__:main"
+
+[project.urls]
+Repository = "https://github.com/p0tatoH3ad/SHEPARD-OSINT"
+
+[tool.hatch.version]
+path = "shepard_osint/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["shepard_osint"]
+
+[tool.hatch.build.targets.wheel.force-include]
+# The investigator skill, subagents and deny rules, used by `shepard start` to build the agent workspace.
+".claude/settings.json" = "shepard_osint/_assets/claude/settings.json"
+".claude/skills" = "shepard_osint/_assets/claude/skills"
+".claude/agents" = "shepard_osint/_assets/claude/agents"
+
+[tool.hatch.build.targets.sdist]
+exclude = ["*.db", "*_evidence", "*.sealed", "*-report.*", ".claude/settings.local.json"]

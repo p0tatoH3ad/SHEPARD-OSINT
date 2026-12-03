@@ -69,7 +69,8 @@ class ExifMeta(ImageMeta):
         return []
 
     def available(self) -> tuple[bool, str]:
-        return shutil.which("exiftool") is not None, "exiftool not on PATH (photo GPS/camera metadata not checked)"
+        from ..tools import resolve
+        return resolve("exiftool") is not None, "exiftool not installed: `shepard setup exiftool` (photo GPS/camera not checked)"
 
     async def run(self, etype: EntityType, value: str) -> Result:
         body = await fetch_image(self, value)
@@ -117,7 +118,8 @@ async def exif(body: bytes) -> dict:
     with tempfile.TemporaryDirectory() as tmp:
         f = Path(tmp) / "img"
         f.write_bytes(body)
-        code, out, err = await run_tool(["exiftool", "-j", "-n", "--", str(f)], 60)
+        from ..tools import resolve
+        code, out, err = await run_tool([resolve("exiftool") or "exiftool", "-j", "-n", "--", str(f)], 60)
     # A failed read must not look like "no GPS": raise so the task is an error, not done.
     try:
         data = json.loads(out)

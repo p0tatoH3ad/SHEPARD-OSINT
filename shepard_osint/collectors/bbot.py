@@ -25,10 +25,12 @@ class Bbot(Collector):
     max_events = 5000
 
     def available(self) -> tuple[bool, str]:
-        return shutil.which("bbot") is not None, "bbot not on PATH (pipx install bbot)"
+        from ..tools import resolve
+        return resolve("bbot") is not None, "bbot not installed (Linux/macOS: `pipx install bbot`)"
 
     def command(self, domain: str, outdir: str) -> list[str]:
-        return ["bbot", "-t", domain, "-p", "subdomain-enum", "-rf", "passive", "-om", "json",
+        from ..tools import resolve
+        return [resolve("bbot") or "bbot", "-t", domain, "-p", "subdomain-enum", "-rf", "passive", "-om", "json",
                 "-o", outdir, "-n", "harness", "-y", "--silent"]
 
     async def run(self, etype: EntityType, value: str) -> Result:

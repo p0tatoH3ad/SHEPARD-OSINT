@@ -120,6 +120,10 @@ def find_python() -> list[str] | None:
     env = os.environ.get("SHEPARD_OSINT_FACE_PYTHON")
     if env:
         candidates.append(shlex.split(env, posix=os.name != "nt"))
+    from .tools import venv_bin, venvs_dir
+    private = venv_bin(venvs_dir() / "faces", "python")  # made by `shepard setup faces`
+    if private.is_file():
+        candidates.append([str(private)])
     if importlib.util.find_spec("cv2") is not None:
         candidates.append([sys.executable])
     if os.name == "nt" and shutil.which("py"):

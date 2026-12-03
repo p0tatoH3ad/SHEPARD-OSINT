@@ -46,7 +46,7 @@ Analyst ──► Claude Code (/investigate) ──► subagents: identity · we
 ## What it does
 - **Agent-driven investigation.** An MCP server exposes one engagement as 13 tools (`run_source`,
   `search_web`, `read_page`, `record_finding`, `assess`, ...). A lead-investigator skill dispatches
-  specialist subagents in parallel, ARTEX-style.
+  specialist subagents in parallel.
 - **Entity resolution, not just collection.** Every selector, account, address and breach becomes an entity
   with a confidence score built from explainable evidence features (independent sources, links back to a seed,
   name and location matches, handle rarity, shared avatars, LLM and skeptic verdicts). Each score says *why*.

@@ -340,6 +340,28 @@ class Engine:
         self.store.verify_consent()
         return await assess.run_passes(self, plan=plan)
 
+    async def face_pass(self) -> dict:
+        """Cross-reference collected photos against the principal's reference faces, then rescore.
+        Database work stays on this thread; only the face worker runs in a thread. Does nothing
+        (and says why) without biometric consent, the models or OpenCV."""
+        from . import faces
+        ok, why = faces.available(self.store)
+        if not ok:
+            return {"skipped": why}
+        try:
+            plan = faces.plan_pass(self.store, self.evidence)
+            if "request" not in plan:
+                return plan
+            out = await asyncio.to_thread(faces._run_worker, plan["request"])
+            stats = faces.record_pass(self.store, plan, out)
+        except Exception as e:  # an enrichment: never abort a run over it
+            log.warning("face matching failed: %s", e)
+            return {"error": str(e)}
+        if stats.get("compared"):
+            self.resolver.rescore_all()
+            self.reconcile()
+        return stats
+
     def limitations(self) -> dict[str, str]:
         out = {}
         for c in self.collectors.values():
@@ -418,6 +440,7 @@ class Engine:
                     stats = await self._llm_passes(plan=not last)
                     if stats:
                         self.llm_stats.append(stats)
+                    self.face_stats = await self.face_pass()
                     self.resolver.rescore_all()
                     self.reconcile()
                     if last or not self._has_runnable():
@@ -430,6 +453,7 @@ class Engine:
                     "tasks": counts, "aborted": str(self._abort) if self._abort else None,
                     "max_tasks_hit": self.tasks_run >= self.cfg.max_tasks and bool(counts.get("queued")),
                     "rounds": rounds_done, "llm": self.llm_stats, "llm_on": self.llm is not None,
+                    "faces": getattr(self, "face_stats", None),
                     "limitations": self.limitations(),
                 })
         if self._abort:

@@ -28,6 +28,7 @@ DEFAULT_WEIGHTS: dict[str, float] = {
     "site_unreliable": -1.5,     # site flagged by `health` as claiming random usernames
     "llm_adjudication": 0.8,     # LLM resolver verdict, -2 (strong against) .. +2 (strong for)
     "skeptic_doubt": -1.2,       # LLM skeptic found a plausible innocent/namesake explanation
+    "face_match": 3.0,           # a face in its photo matches the principal's reference face (0.5 = likely)
 }
 
 

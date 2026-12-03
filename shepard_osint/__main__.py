@@ -29,8 +29,8 @@ SEED_FLAGS = {
     "domain": EntityType.DOMAIN, "name": EntityType.PERSON, "address": EntityType.ADDRESS,
 }
 EXIT_INCOMPLETE = 3
-NO_DB = {"tune", "health"}  # commands that work across engagements
-WRITERS = {"seed", "label", "merge", "close", "seal", "associate"}  # must not interleave with a running engine
+NO_DB = {"tune", "health", "face-setup"}  # commands that work across engagements
+WRITERS = {"seed", "label", "merge", "close", "seal", "associate", "biometrics", "faces"}  # not during a run
 
 
 def load_collectors(names: str | None, llm_on: bool = False) -> tuple[list, dict[str, str]]:
@@ -129,6 +129,14 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("seed", help="add known selectors for the principal")
     for flag in SEED_FLAGS:
         s.add_argument(f"--{flag}", action="append", default=[])
+    s.add_argument("--photo", action="append", default=[], type=Path,
+                   help="a photo of the principal (reference face; needs biometric consent)")
+
+    sub.add_parser("face-setup", help="download and verify the face-matching models (OpenCV Zoo, pinned)")
+    bio = sub.add_parser("biometrics", help="face matching consent: show, grant (--consent DOC) or --revoke")
+    bio.add_argument("--consent", type=Path, help="the principal's signed consent to biometric (face) processing")
+    bio.add_argument("--revoke", action="store_true", help="turn face matching off and delete all face results")
+    sub.add_parser("faces", help="cross-reference collected photos against the principal's reference faces")
 
     _run_args(sub.add_parser("run", help="run the pivot queue until empty or limits are hit"))
     m = sub.add_parser("monitor", help="re-run sources older than --stale-days, then run (continuous monitoring)")
@@ -281,6 +289,15 @@ def _dispatch_global(args) -> int:
         rep = evaluate.tune(args.dbs, args.min_labels, dry_run=args.dry_run)
         print(json.dumps(rep, indent=2))
         return 0
+    if args.cmd == "face-setup":
+        from . import faces
+        for line in faces.setup_models():
+            print(line)
+        py = faces.find_python()
+        print(f"OpenCV Python: {' '.join(py)}" if py else
+              "No Python with OpenCV found: py -3.12 -m pip install opencv-python-headless "
+              "(or set SHEPARD_OSINT_FACE_PYTHON to a python that has it)")
+        return 0 if py else 1
     if args.cmd == "health":
         from .collectors.maigret import Maigret
         m = Maigret()
@@ -316,6 +333,11 @@ def _dispatch(args, store: Store) -> int:
         for flag, etype in SEED_FLAGS.items():
             for v in getattr(args, flag):
                 eng.seed(etype, v)
+                n += 1
+        if args.photo:
+            from . import faces
+            for p in args.photo:
+                faces.seed_photo(eng, p)
                 n += 1
         print(f"Seeded {n} selectors. Run `run` to collect.")
     elif args.cmd in ("run", "monitor"):
@@ -354,6 +376,28 @@ def _dispatch(args, store: Store) -> int:
             print(f"Report written to {args.out}")
         else:
             print(md)
+    elif args.cmd == "biometrics":
+        from . import faces
+        if args.consent and args.revoke:
+            raise ValueError("use --consent or --revoke, not both")
+        if args.revoke:
+            n = faces.revoke_consent(store)
+            _rescore(store)
+            print(f"Face matching off; {n} face results deleted and scores updated.")
+        elif args.consent:
+            c = faces.grant_consent(store, args.consent)
+            print(f"Biometric consent recorded ({c['document_sha256'][:16]}...). Face matching is on for this "
+                  "engagement; it runs after each round, or now with `faces`.")
+        c = faces.consent_status(store)
+        ok, why = faces.available(store)
+        print(f"Biometric consent: {'on, ' + c['granted_at'][:19] if c else 'off'} · "
+              f"face matching {'ready' if ok else 'not ready: ' + why}")
+    elif args.cmd == "faces":
+        from . import faces
+        res = faces.face_pass(store, EvidenceStore(evidence_dir_for(args.db)))
+        if res.get("compared"):
+            _rescore(store)
+        print(json.dumps(res, indent=2))
     elif args.cmd == "entities":
         rows = [e for e in store.entities() if (not args.type or e["etype"].lower() == args.type.lower())
                 and e["confidence"] >= args.min and (not args.search or args.search.lower() in e["value"].lower())]

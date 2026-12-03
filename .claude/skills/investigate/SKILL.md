@@ -50,3 +50,10 @@ Strong evidence: a profile that links back to a seed or confirmed selector; the 
 uncommon handle with a consistent name and location; a page that names the principal next to the selector.
 Weak evidence: a common name or handle alone; a broker record alone; a similar-but-not-identical handle.
 Use `assess` (role resolver) with concrete reasoning when you have a view; leave the score alone when not.
+
+Faces (only when the engagement has biometric consent; `status` and `face_match` say if it is off): a
+`strong_for` resolver verdict makes that finding's photos a reference for the principal's face, and the harness
+then compares every collected photo against it and boosts the matches automatically. So give `strong_for` only
+when you are sure, and fetch profile photos (`run_source` with `image`) for accounts you are weighing. Call
+`face_match` after fetching new photos. A face match is strong evidence but not proof (a family photo, a
+reposted picture); a non-match proves nothing. Never try to identify anyone else from a face.

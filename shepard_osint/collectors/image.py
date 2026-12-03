@@ -8,8 +8,8 @@
   It is a separate collector so a missing exiftool shows up once, as a collector
   that did not run, rather than as a warning on every image.
 
-Only the principal's linked images reach this collector (pivot rules), and no
-face matching is done.
+Only the principal's linked images reach this collector (pivot rules). Face matching, when the engagement
+has biometric consent, works on the bytes stored here as evidence (see faces.py); this collector does none.
 """
 from __future__ import annotations
 

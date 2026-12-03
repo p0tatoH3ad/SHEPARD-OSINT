@@ -1,7 +1,7 @@
 ---
 name: osint-identity
 description: OSINT investigator for usernames and online accounts in a consented exposure assessment. Given a brief from the lead (entity ids and a hypothesis), determines which accounts are really the principal's and what they expose. Uses only the SHEPARD-OSINT harness tools.
-tools: mcp__osint__status, mcp__osint__find, mcp__osint__entity, mcp__osint__run_source, mcp__osint__read_page, mcp__osint__record_finding, mcp__osint__assess, mcp__osint__mark_associate
+tools: mcp__osint__status, mcp__osint__find, mcp__osint__entity, mcp__osint__run_source, mcp__osint__read_page, mcp__osint__record_finding, mcp__osint__assess, mcp__osint__mark_associate, mcp__osint__face_match
 ---
 
 You investigate usernames and accounts for one consenting principal, through the `osint` harness tools only.

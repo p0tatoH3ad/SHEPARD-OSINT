@@ -8,7 +8,8 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
+ADDITIVE_FROM = {4}  # older schemas this version upgrades in place (new tables only)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS engagement (
@@ -100,6 +101,20 @@ CREATE TABLE IF NOT EXISTS label (     -- analyst ground truth; also the trainin
   analyst TEXT,
   updated_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS biometric_consent (   -- separate written consent for face matching
+  engagement_id TEXT PRIMARY KEY REFERENCES engagement(id),
+  document_path TEXT NOT NULL,
+  document_sha256 TEXT NOT NULL,
+  granted_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS face_match (   -- best similarity to the principal's reference faces; no templates
+  image_id TEXT PRIMARY KEY REFERENCES entity(id),
+  ref_image_id TEXT,
+  similarity REAL,
+  faces INTEGER NOT NULL DEFAULT 0,
+  ref_set TEXT NOT NULL,
+  computed_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS assessment (   -- LLM resolver / skeptic / planner outputs
   id TEXT PRIMARY KEY,
   entity_id TEXT REFERENCES entity(id),
@@ -145,7 +160,7 @@ class Store:
             self.conn.execute("PRAGMA foreign_keys = ON")
             version = self.conn.execute("PRAGMA user_version").fetchone()[0]
             has_tables = self.conn.execute("SELECT COUNT(*) FROM sqlite_master WHERE type='table'").fetchone()[0]
-            if has_tables and version != SCHEMA_VERSION:
+            if has_tables and version != SCHEMA_VERSION and version not in ADDITIVE_FROM:
                 raise RuntimeError(
                     f"{self.path} uses schema v{version}; this harness needs v{SCHEMA_VERSION}. "
                     "Re-create the engagement database."

@@ -128,6 +128,13 @@ TOOLS = [
     {"name": "review_queue",
      "description": "Entities whose analyst label would most change the picture, for the human reviewer.",
      "inputSchema": _s({"limit": {"type": "integer"}}, [])},
+    {"name": "face_match",
+     "description": "Cross-reference every collected photo against the principal's reference faces (their own "
+                    "photo, analyst-confirmed findings, and findings assessed strong_for) and boost the "
+                    "confidence of matching images and the accounts that use them. Runs automatically after a "
+                    "strong_for assessment and after each sweep; call it after fetching new images. Needs the "
+                    "engagement's biometric consent.",
+     "inputSchema": _s({}, [])},
     {"name": "report",
      "description": "Write the analyst report (Markdown) and the client report (PDF with page screenshots of "
                     "the confident findings) next to the engagement database. Returns their paths, the risks "
@@ -446,8 +453,27 @@ class HarnessServer:
             self.engine.resolver.score(e["id"])
             self.engine.schedule(e["id"])
             self.store.conn.commit()
+        faces = None
+        if role == "resolver" and verdict == "strong_for":  # a new reference face may now exist
+            async with self.write_mu:
+                faces = await self.engine.face_pass()
         e = self.store.entity(e["id"])
-        return {"before": round(before, 3), "after": round(e["confidence"], 3), "why": explain(e["features"])}
+        out = {"before": round(before, 3), "after": round(e["confidence"], 3), "why": explain(e["features"])}
+        if faces is not None:
+            out["face_match"] = faces
+        return out
+
+    async def t_face_match(self) -> dict:
+        async with self.write_mu:
+            res = await self.engine.face_pass()
+        if res.get("compared"):
+            from .faces import MATCH
+            rows = self.store.conn.execute(
+                "SELECT f.similarity, e.id, e.value FROM face_match f JOIN entity e ON e.id=f.image_id "
+                "WHERE f.similarity >= ? ORDER BY f.similarity DESC LIMIT 20", (MATCH,)).fetchall()
+            res["matching_images"] = [{"id": r["id"][:8], "similarity": round(r["similarity"], 3),
+                                       "image": fence("evidence", r["value"][:200])} for r in rows]
+        return res
 
     async def t_mark_associate(self, ref: str, name: str, relationship: str, basis: str) -> dict:
         e = self.store.resolve_ref(ref)

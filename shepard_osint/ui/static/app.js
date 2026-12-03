@@ -523,6 +523,10 @@ async function renderDetail(body) {
     d.found_on_it.length ? el("ul", { class: "list" }, d.found_on_it.map((n) => el("li", { class: "click", onclick: () => focusNode(n.id) },
       el("span", { class: "small", text: `${n.rel} · ${n.type} ` }), el("span", { class: "mono", text: n.value })))) : null,
     assessments(d.assessments),
+    d.face ? el("h3", { text: "Face match" }) : null,
+    d.face ? el("p", { class: d.face.match ? "small ok-text" : "small", text: d.face.match
+      ? `A face in its photo ${d.face.strong ? "matches" : "probably matches"} the principal's reference photo (similarity ${pct(d.face.similarity)}).`
+      : `Faces were compared with the principal's reference photo: no match (best similarity ${pct(d.face.similarity)}). A non-match does not lower the score.` }) : null,
     d.tasks.length ? el("h3", { text: "Sources run on it" }) : null,
     d.tasks.length ? el("p", { class: "small", text: d.tasks.map((t) => `${t.source}: ${t.status}`).join(" · ") }) : null,
     el("p", { class: "small", text: `ref ${d.id.slice(0, 8)}` }),

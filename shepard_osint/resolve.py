@@ -143,6 +143,9 @@ class Resolver:
         f["site_unreliable"] = 1.0 if raws and all(r.get("site_unreliable") for r in raws) else 0.0
         f["same_image"] = 1.0 if self._shares_image(eid, children) else 0.0
 
+        from .faces import feature as face_feature, similarity_for
+        f["face_match"] = face_feature(similarity_for(st, ent))  # only ever positive: a non-match proves nothing
+
         verdict = st.latest_assessment(eid, "resolver")
         f["llm_adjudication"] = LLM_BUCKETS.get((verdict or {}).get("verdict", "neutral"), 0.0)
         doubt = st.latest_assessment(eid, "skeptic")

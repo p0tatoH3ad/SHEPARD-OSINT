@@ -127,9 +127,18 @@ def entity_detail(store: Store, eid: str) -> dict:
         "reached_from": [{"id": n["id"], "rel": n["rel"], "type": n["etype"], "value": n["value"][:200]}
                          for n in store.neighbors(e["id"], "in")][:30],
         "assessments": {r: store.latest_assessment(e["id"], r) for r in ("resolver", "skeptic")},
+        "face": _face(store, e),
         "tasks": [{"source": t["collector"], "status": t["status"], "finished": (t["finished_at"] or "")[:19]}
                   for t in store.conn.execute("SELECT * FROM task WHERE entity_id=?", (e["id"],))],
     }
+
+
+def _face(store: Store, e) -> dict | None:
+    from .. import faces
+    sim = faces.similarity_for(store, e)
+    if sim is None:
+        return None
+    return {"similarity": round(sim, 3), "match": sim >= faces.MATCH, "strong": sim >= faces.STRONG}
 
 
 def overview(store: Store) -> dict:
@@ -367,6 +376,16 @@ def apply_label(db: Path, body: dict) -> dict:
             raise ValueError("seeds are the principal's by definition and cannot be flagged")
         store.set_label(ent["id"], verdict, note or None, "ui")
         _rescore(store)
+        if verdict == "confirmed":  # its photos may now be a reference face for the principal
+            from ..evidence import EvidenceStore
+            from ..engine import evidence_dir_for
+            from .. import faces
+            if faces.available(store)[0]:
+                try:
+                    if faces.face_pass(store, EvidenceStore(evidence_dir_for(db))).get("compared"):
+                        _rescore(store)
+                except Exception:  # an enrichment: the label itself is already saved
+                    pass
         row = store.entity(ent["id"])
         return {"id": ent["id"], "verdict": verdict, "confidence": round(row["confidence"], 3),
                 "training": training(store)}

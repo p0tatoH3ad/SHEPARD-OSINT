@@ -249,6 +249,39 @@ cannot change policy.
 confident, high-impact ones (doubtful ones become CONTESTED) → planner proposes searches, each required to
 contain a known selector → rescore → repeat.
 
+## Face matching
+Optional: a face in a photo that matches the principal's own face is strong evidence that the account or page
+using that photo is theirs. When it matches, the resolver adds `face_match` (default weight +3.0 log-odds;
++1.5 for a probable match), which also lifts the account that uses the photo.
+
+```powershell
+py -3.12 -m pip install opencv-python-headless        # once: any Python 3.11-3.13 with OpenCV
+python -m shepard_osint face-setup                     # once: downloads + verifies the two models (~39 MB)
+python -m shepard_osint --db D:\engagements\jdoe.db biometrics --consent D:\consent\jdoe-biometric.pdf
+python -m shepard_osint --db D:\engagements\jdoe.db seed --photo D:\consent\jdoe-photo.jpg   # optional
+python -m shepard_osint --db D:\engagements\jdoe.db faces       # or let runs / the agent do it
+```
+
+**Reference faces** (the principal's): a photo they provided (`seed --photo`), photos of analyst-confirmed
+findings, and photos of findings an agent assessed `strong_for` (and the skeptic did not doubt). A reference must
+show exactly one face. Matches never become references, so one mistake cannot snowball.
+**When it runs:** after each round of `run`, after an agent's `strong_for` assessment, on the MCP `face_match`
+tool, after a Confirm in the UI, and with `faces`.
+**Thresholds:** cosine similarity >= 0.55 is a match, 0.40-0.55 a probable match (OpenCV's published SFace
+cut-off is 0.363). On public-domain test portraits, two different photos of the same person scored 0.88 and a
+different person 0.13. A non-match never lowers a score.
+
+**Safeguards.** Faces are biometric data; laws such as Illinois BIPA, Texas CUBI and the GDPR require explicit
+written consent. So: a separate biometric consent document, hash-checked on every pass like the main one;
+`biometrics --revoke` turns it off and deletes every face result. Only images already collected for the
+engagement are compared (no face search on the web, nothing sent to any service); third parties' photos are never
+compared; face templates exist only in the worker's memory and are never stored; only a similarity score per
+photo is kept, and it is sealed and purged with the engagement.
+
+**How:** OpenCV Zoo's YuNet detector (MIT) and SFace recognizer (Apache-2.0), pinned to a commit and verified by
+SHA-256, run in a separate process (`face_worker.py`) under a Python that has OpenCV (found automatically, or set
+`SHEPARD_OSINT_FACE_PYTHON`).
+
 ## Collectors
 | Name | Consumes → produces | Needs |
 |---|---|---|
@@ -290,7 +323,11 @@ removes them from Claude Code's environment, so commands the agent runs never in
   analyst `confirmed` label clears it. Relationships are recorded only when a source states them, never
   inferred from a shared surname.
 - **No credential use.** Breach data is metadata only; passwords are never fetched, stored or tried. No logins,
-  no sock-puppet accounts, no face matching.
+  no sock-puppet accounts.
+- **Faces only with biometric consent, only against the principal.** Face matching is off unless the engagement
+  records a separate signed biometric consent; it compares photos the harness already collected with the
+  principal's reference faces, never searches the web by face, never compares third parties' photos, and stores
+  no face templates (see *Face matching*).
 - **Safe fetching.** Open-web fetches are http(s) only, must resolve to public addresses (no localhost, private
   ranges, cloud metadata, NAT64 or mapped tricks), pin the resolved IP, re-check every redirect, and cap size
   and time. Keyed APIs are https-only with host allow-lists.
